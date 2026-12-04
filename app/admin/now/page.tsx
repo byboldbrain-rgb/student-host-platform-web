@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { createAdminClient } from '@/src/lib/supabase/admin';
 import {
   ArrowLeft,
   Banknote,
@@ -31,8 +32,10 @@ export default async function NavientyNowAdminPage() {
   const data = await getNowEmployeeDashboardData();
   const { access, orders, settings, counts } = data;
   const summary = orders?.summary;
+  const {data: partnerStaff} = access.platform_role === 'super_admin' ? {data:null} : await createAdminClient().from('dp_staff').select('user_id').eq('user_id',access.user_id).eq('is_active',true).maybeSingle();
 
   const modules: Module[] = [
+    { title: 'حسابات شركات التوصيل', description: 'تسجيل الرحلات وفواتير المطاعم والميكروباص وأجور التوصيل.', href: '/admin/now/delivery-partners', icon: Banknote, visible: access.platform_role === 'super_admin' || Boolean(partnerStaff) },
     {
       title: 'الطلبات',
       description: 'تابع الطلب من وصوله لحد التسليم، وحدّث حالته خطوة بخطوة.',
