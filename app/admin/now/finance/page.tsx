@@ -51,6 +51,7 @@ export default async function FinanceDashboardPage({
 
   return (
     <div className="space-y-5 pb-8">
+      <Link href="/admin/now/finance/delivery-partners" className="inline-flex rounded-xl bg-blue-700 px-5 py-3 font-semibold text-white">حسابات شركات التوصيل</Link>
       <section className="relative overflow-hidden rounded-[30px] bg-slate-950 text-white shadow-[0_28px_70px_rgba(15,23,42,0.22)]">
         <div className="pointer-events-none absolute -left-24 -top-32 h-80 w-80 rounded-full bg-blue-600/20 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-32 right-10 h-72 w-72 rounded-full bg-emerald-500/10 blur-3xl" />
