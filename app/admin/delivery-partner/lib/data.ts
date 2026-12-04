@@ -13,7 +13,11 @@ export function checkedDate(value:string){if(!/^\d{4}-\d{2}-\d{2}$/.test(value)|
 export function uuid(value:string){if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value))throw new Error('معرف غير صحيح');return value;}
 export async function employee(){
  const {access}=await requireNowAdmin();
- if(!access.is_active||!access.permissions.manage_finance)redirect('/admin/unauthorized');
+ if(!access.is_active)redirect('/admin/unauthorized');
+ if(access.platform_role!=='super_admin'){
+   const {data,error}=await createAdminClient().from('dp_staff').select('user_id').eq('user_id',access.user_id).eq('is_active',true).maybeSingle();
+   if(error||!data)redirect('/admin/unauthorized');
+ }
  return access;
 }
 export async function partnersForEmployee(){await employee();const {data,error}=await createAdminClient().from('dp_partners').select('id,name').order('name');if(error)throw Error('تعذر تحميل الشركات');return (data??[]) as Partner[];}
