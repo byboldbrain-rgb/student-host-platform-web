@@ -508,6 +508,17 @@ export async function middleware(request: NextRequest) {
     return response
   }
 
+  // These exact routes use dedicated server-side dp_members authorization.
+  // Do not grant partner identities general platform admin access.
+  if (pathname === '/admin/delivery-partner/login') return response
+  if (pathname === '/admin/delivery-partner') {
+    if (user) return response
+    const url = request.nextUrl.clone()
+    url.pathname = '/admin/delivery-partner/login'
+    url.search = ''
+    return NextResponse.redirect(url)
+  }
+
   if (!user && !isAdminLoginRoute) {
     const url = request.nextUrl.clone()
     const requestedPath = getSafeAdminRedirectPath(
