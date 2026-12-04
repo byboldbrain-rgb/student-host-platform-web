@@ -1,0 +1,12 @@
+-- Draft migration: apply only after staging verification.
+begin;
+create table public.dp_partners(id uuid primary key default gen_random_uuid(), name text not null check(length(trim(name))>0));
+create table public.dp_members(partner_id uuid not null references public.dp_partners, user_id uuid not null references auth.users, primary key(partner_id,user_id));
+create table public.dp_riders(id uuid primary key default gen_random_uuid(), partner_id uuid not null references public.dp_partners, name text not null, phone text not null, unique(partner_id,phone),unique(partner_id,id));
+create table public.dp_days(partner_id uuid not null references public.dp_partners, business_date date not null, closed_at timestamptz, closed_by uuid references auth.users, primary key(partner_id,business_date));
+create table public.dp_trips(id uuid primary key default gen_random_uuid(), partner_id uuid not null, rider_id uuid not null, business_date date not null, bus_fee numeric(12,2) not null check(bus_fee>=0), delivery_fee numeric(12,2) not null check(delivery_fee>=0), created_by uuid not null references auth.users, created_at timestamptz not null default now(), foreign key(partner_id,rider_id) references public.dp_riders(partner_id,id),foreign key(partner_id,business_date) references public.dp_days,unique(id,partner_id));
+create table public.dp_invoices(id uuid primary key default gen_random_uuid(), trip_id uuid not null, partner_id uuid not null, order_id uuid not null unique references now.orders(id), amount numeric(12,2) not null check(amount>=0), foreign key(trip_id,partner_id) references public.dp_trips(id,partner_id));
+create table public.dp_payments(id uuid primary key default gen_random_uuid(), partner_id uuid not null, business_date date not null, amount numeric(12,2) not null check(amount>0), reference text not null, created_by uuid not null references auth.users, created_at timestamptz default now(),foreign key(partner_id,business_date) references public.dp_days,unique(partner_id,reference));
+-- Explicitly deny direct client access until authorization and server actions are verified.
+do $$ declare t text; begin foreach t in array array['dp_partners','dp_members','dp_riders','dp_days','dp_trips','dp_invoices','dp_payments'] loop execute format('alter table public.%I enable row level security',t); execute format('revoke all on public.%I from public,anon,authenticated',t); execute format('grant select,insert,update on public.%I to service_role',t); end loop; end $$;
+commit;
