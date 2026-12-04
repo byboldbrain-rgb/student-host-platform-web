@@ -24,3 +24,8 @@ Do not merge/deploy until the database migration and tests pass in staging. The 
 
 ## CI verification
 The branch includes .github/workflows/delivery-partner-checks.yml and disposable PostgreSQL fixtures. The SQL job applies the draft against synthetic orders and verifies totals, duplicate rollback, partner/date report filters, day closure, partial/full payment, overpayment prevention and direct-access denial. The TypeScript job installs locked dependencies and runs typecheck and targeted ESLint. A successful CI run is not a substitute for staging authentication, browser, and production configuration checks. No successful CI result has been observed yet.
+
+## Administrator setup and release status (2026-12-04)
+- Production database migration delivery_partner_settlement_initial applied; eight tables and four RPCs verified with RLS and no direct anon/authenticated grants. CI SQL, typecheck and lint passed at b9e6146. Vercel preview build ready at that commit.
+- New super-admin-only /admin/now/delivery-partners/setup page supports creating company records, provisioning a dedicated password account for a verified representative, linking an existing confirmed Auth UUID, removing membership, and granting/revoking entry permissions for existing active Now staff. Account creation and membership are separate operations; if linking fails, link the existing confirmed UUID instead of creating another account. Deliver credentials privately, not in reports or chat. No actual user or company has been provisioned.
+- Repeat CI and Vercel build for this change, then verify authenticated flows with actual authorized accounts before financial reliance. No production frontend release at time of this note.
