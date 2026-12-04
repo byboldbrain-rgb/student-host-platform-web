@@ -14,7 +14,7 @@ export async function recordTrip(f:FormData){
  if(!/^01[0-9]{9}$/.test(phone)||!name||name.length>100)throw Error('راجع بيانات المندوب');
  const {error}=await createAdminClient().rpc('dp_record_trip',{p_id:uuid(field(f,'request')),p_partner:partner,p_date:date,p_name:name,p_phone:phone,p_bus:amount(field(f,'bus')),p_delivery:amount(field(f,'delivery')),p_invoices:invoices,p_actor:actor.user_id});
  if(error)throw Error('لم يتم التسجيل. راجع تكرار الطلب أو إغلاق اليوم.');
- revalidatePath('/admin/now/finance/delivery-partners');revalidatePath('/admin/delivery-partner');
+ revalidatePath('/admin/now/finance/delivery-partners');revalidatePath('/admin/now/delivery-partners');revalidatePath('/admin/delivery-partner');
 }
 
 async function settlementContext(f:FormData){
@@ -23,7 +23,7 @@ async function settlementContext(f:FormData){
  if(!(await partnersForEmployee()).some(p=>p.id===partner))throw Error('غير مصرح');
  return {actor,partner,date};
 }
-function refresh(){revalidatePath('/admin/now/finance/delivery-partners');revalidatePath('/admin/delivery-partner');}
+function refresh(){revalidatePath('/admin/now/finance/delivery-partners');revalidatePath('/admin/now/delivery-partners');revalidatePath('/admin/delivery-partner');}
 export async function closePartnerDay(f:FormData){
  const {actor,partner,date}=await settlementContext(f);
  if(field(f,'reviewed')!=='yes')throw Error('يجب مطابقة الحسابات أولاً');
