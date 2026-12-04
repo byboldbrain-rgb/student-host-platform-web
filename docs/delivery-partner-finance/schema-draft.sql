@@ -48,4 +48,31 @@ create index on public.dp_members(user_id);
 create index on public.dp_trips(partner_id,business_date);
 create index on public.dp_invoices(trip_id);
 
+
+-- Closing and payment are separate operations. Closing shares the same row lock as trip entry.
+create function public.dp_close_day(p_partner uuid,p_date date,p_actor uuid) returns void language plpgsql security invoker set search_path='' as $
+declare v_closed timestamptz;
+begin
+ select closed_at into v_closed from public.dp_days where partner_id=p_partner and business_date=p_date for update;
+ if not found or v_closed is not null then raise exception 'Day missing or already closed'; end if;
+ if not exists(select 1 from public.dp_trips where partner_id=p_partner and business_date=p_date) then raise exception 'No trips'; end if;
+ update public.dp_days set closed_at=now(),closed_by=p_actor where partner_id=p_partner and business_date=p_date;
+end $;
+revoke all on function public.dp_close_day(uuid,date,uuid) from public,anon,authenticated;
+grant execute on function public.dp_close_day(uuid,date,uuid) to service_role;
+create function public.dp_record_payment(p_partner uuid,p_date date,p_amount numeric,p_reference text,p_actor uuid) returns void language plpgsql security invoker set search_path='' as $
+declare v_closed timestamptz; v_due numeric; v_paid numeric;
+begin
+ select closed_at into v_closed from public.dp_days where partner_id=p_partner and business_date=p_date for update;
+ if not found or v_closed is null then raise exception 'Close day first'; end if;
+ if p_amount is null or p_amount<=0 or round(p_amount,2)<>p_amount or length(trim(p_reference))=0 then raise exception 'Invalid payment'; end if;
+ select coalesce(sum(bus_fee+delivery_fee),0) into v_due from public.dp_trips where partner_id=p_partner and business_date=p_date;
+ select v_due+coalesce(sum(i.amount),0) into v_due from public.dp_invoices i join public.dp_trips t on t.id=i.trip_id where t.partner_id=p_partner and t.business_date=p_date;
+ select coalesce(sum(amount),0) into v_paid from public.dp_payments where partner_id=p_partner and business_date=p_date;
+ if p_amount>v_due-v_paid then raise exception 'Payment exceeds balance'; end if;
+ insert into public.dp_payments(partner_id,business_date,amount,reference,created_by) values(p_partner,p_date,p_amount,trim(p_reference),p_actor);
+end $;
+revoke all on function public.dp_record_payment(uuid,date,numeric,text,uuid) from public,anon,authenticated;
+grant execute on function public.dp_record_payment(uuid,date,numeric,text,uuid) to service_role;
+
 commit;
