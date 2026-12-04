@@ -75,4 +75,9 @@ end $;
 revoke all on function public.dp_record_payment(uuid,date,numeric,text,uuid) from public,anon,authenticated;
 grant execute on function public.dp_record_payment(uuid,date,numeric,text,uuid) to service_role;
 
+create table public.dp_staff(user_id uuid primary key references auth.users, is_active boolean not null default true);
+alter table public.dp_staff enable row level security;
+revoke all on public.dp_staff from public,anon,authenticated;
+grant select,insert,update on public.dp_staff to service_role;
+
 commit;
