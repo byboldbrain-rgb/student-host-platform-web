@@ -16,3 +16,23 @@ export async function recordTrip(f:FormData){
  if(error)throw Error('لم يتم التسجيل. راجع تكرار الطلب أو إغلاق اليوم.');
  revalidatePath('/admin/now/finance/delivery-partners');revalidatePath('/admin/delivery-partner');
 }
+
+async function settlementContext(f:FormData){
+ const actor=await employee();if(actor.platform_role!=='super_admin')throw Error('اعتماد الإدارة مطلوب');
+ const partner=uuid(field(f,'partner')),date=checkedDate(field(f,'date'));
+ if(!(await partnersForEmployee()).some(p=>p.id===partner))throw Error('غير مصرح');
+ return {actor,partner,date};
+}
+function refresh(){revalidatePath('/admin/now/finance/delivery-partners');revalidatePath('/admin/delivery-partner');}
+export async function closePartnerDay(f:FormData){
+ const {actor,partner,date}=await settlementContext(f);
+ if(field(f,'reviewed')!=='yes')throw Error('يجب مطابقة الحسابات أولاً');
+ const {error}=await createAdminClient().rpc('dp_close_day',{p_partner:partner,p_date:date,p_actor:actor.user_id});
+ if(error)throw Error('تعذر إغلاق اليوم');refresh();
+}
+export async function recordPartnerPayment(f:FormData){
+ const {actor,partner,date}=await settlementContext(f);
+ const reference=field(f,'reference');if(!reference||reference.length>160)throw Error('مرجع السداد مطلوب');
+ const {error}=await createAdminClient().rpc('dp_record_payment',{p_partner:partner,p_date:date,p_amount:amount(field(f,'payment')),p_reference:reference,p_actor:actor.user_id});
+ if(error)throw Error('تعذر تسجيل السداد: راجع الرصيد والمرجع وحالة التقفيل');refresh();
+}
