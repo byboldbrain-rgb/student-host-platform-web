@@ -1,0 +1,18 @@
+'use server';
+import { revalidatePath } from 'next/cache';
+import { createAdminClient } from '@/src/lib/supabase/admin';
+import { employee,partnersForEmployee,uuid,checkedDate } from '@/app/admin/delivery-partner/lib/data';
+function field(f:FormData,k:string){return String(f.get(k)??'').trim();}
+function amount(v:string){if(!/^\d{1,10}(\.\d{1,2})?$/.test(v))throw Error('أدخل مبلغاً صحيحاً');return v;}
+export async function recordTrip(f:FormData){
+ const actor=await employee(); const partner=uuid(field(f,'partner'));const date=checkedDate(field(f,'date'));
+ if(!(await partnersForEmployee()).some(p=>p.id===partner))throw Error('غير مصرح');
+ const ids=f.getAll('order').map(String),values=f.getAll('amount').map(String);
+ if(ids.length!==values.length||!ids.length||ids.length>30||new Set(ids).size!==ids.length)throw Error('راجع الطلبات');
+ const invoices=ids.map((id,i)=>({order_id:uuid(id),amount:amount(values[i])}));
+ const phone=field(f,'phone'),name=field(f,'name');
+ if(!/^01[0-9]{9}$/.test(phone)||!name||name.length>100)throw Error('راجع بيانات المندوب');
+ const {error}=await createAdminClient().rpc('dp_record_trip',{p_id:uuid(field(f,'request')),p_partner:partner,p_date:date,p_name:name,p_phone:phone,p_bus:amount(field(f,'bus')),p_delivery:amount(field(f,'delivery')),p_invoices:invoices,p_actor:actor.user_id});
+ if(error)throw Error('لم يتم التسجيل. راجع تكرار الطلب أو إغلاق اليوم.');
+ revalidatePath('/admin/now/finance/delivery-partners');revalidatePath('/admin/delivery-partner');
+}
