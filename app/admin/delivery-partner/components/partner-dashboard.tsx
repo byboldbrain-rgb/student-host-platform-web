@@ -29,6 +29,16 @@ function PartnerLogo({partner, compact=false}:{partner:Partner;compact?:boolean}
   </span>;
 }
 
+function NowBrandLogo() {
+  const [failed,setFailed]=useState(false);
+  return <span className={styles.brandMark}>
+    {failed?'N':(
+      // eslint-disable-next-line @next/next/no-img-element
+      <img src="https://thordzscvetvuqofbbei.supabase.co/storage/v1/object/public/Restaurants/799251574_122115097341334030_4349953856305248492_n%20(2).jpg" alt="Navienty Now" width={48} height={48} referrerPolicy="no-referrer" onError={()=>setFailed(true)}/>
+    )}
+  </span>;
+}
+
 export function PartnerDashboard({data, partners, partner, date, today, logout}:{data:Report;partners:Partner[];partner:Partner;date:string;today:string;logout:()=>Promise<void>}) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -49,7 +59,7 @@ export function PartnerDashboard({data, partners, partner, date, today, logout}:
   const jumpToTrips = (id:string) => {setRiderFilter(id);setTripQuery('');document.getElementById('partner-trips')?.scrollIntoView({behavior:'smooth',block:'start'});};
   return <div dir="rtl" className={styles.shell+' print:hidden'}>
     <aside className={styles.sidebar}>
-      <div className={styles.brand}><span className={styles.brandMark}>N</span><div><strong dir="ltr">navienty<span>.</span></strong><small dir="ltr">PARTNER PORTAL</small></div></div>
+      <div className={styles.brand}><NowBrandLogo/><div><strong dir="ltr">Navienty <span>Now</span></strong><small dir="ltr">PARTNER PORTAL</small></div></div>
       <div className={styles.workspace}><PartnerLogo key={partner.id+(partner.logo_url??"")} partner={partner}/><div><small>مساحة العمل</small><strong>{partner.name}</strong></div></div>
       <nav aria-label="أقسام لوحة الشريك" className={styles.nav}>
         <small>الحسابات المالية</small>
@@ -88,7 +98,7 @@ export function PartnerDashboard({data, partners, partner, date, today, logout}:
           {trips.length? <div className={styles.tripList}>{trips.map(t=><details key={t.id} className={styles.trip}><summary><span className={styles.kpiIcon}><Bike size={20}/></span><div className={styles.tripTitle}><strong>{t.name}</strong><small>{timeLabel(t.created_at)} · {count(t.invoices.length)} طلب</small></div><Money value={sum(t)} small/><ChevronDown className={styles.chevron} size={17}/></summary><div className={styles.tripBody}>{t.invoices.map((i,index)=><div key={i.code+'-'+index} className={styles.invoice}><div><strong>{i.store}</strong><small dir="ltr">{i.code}</small></div><Money value={i.amount} small/></div>)}<div className={styles.invoice}><span>الميكروباص</span><Money value={t.bus_fee} small/></div><div className={styles.invoice}><span>التوصيل</span><Money value={t.delivery_fee} small/></div></div></details>)}</div>:<div className={styles.empty}><span><Receipt size={25}/></span><strong>{tripQuery||riderFilter?'لا توجد رحلات مطابقة':'لا توجد رحلات مسجلة'}</strong><p>ستظهر تفاصيل الفواتير والمصروفات هنا عند توفرها.</p></div>}
         </section>
         <section id="partner-settlement" className={styles.panel}><div className={styles.panelHead}><div><h2>التسوية اليومية</h2><p>إجمالي المستحقات، المدفوعات والرصيد لهذا التاريخ فقط.</p></div><span className={styles.settlementStatus}>{data.closed_at?<CircleCheck size={17}/>:<Clock3 size={17}/>} {data.closed_at?'مغلق':'غير معتمد بعد'}</span></div><div className={styles.settlementGrid}><div><small>إجمالي المستحقات</small><Money value={total}/></div><div><small>إجمالي المدفوعات</small><Money value={paid}/></div><div><small>الرصيد المتبقي</small><Money value={balance}/></div></div><div className={styles.progress}><span style={{width:paidPercent+'%'}}/></div><p className={styles.progressLabel}>{total>0?Math.round(paidPercent)+'% من حساب اليوم تم سداده':'لا توجد مبالغ مستحقة مسجلة لهذا التاريخ.'}</p></section>
-        <footer className={styles.footer}>Navienty · Partner Portal <span>المبالغ بالجنيه المصري · الحسابات حسب التاريخ المحدد</span></footer>
+        <footer className={styles.footer}>Navienty Now · Partner Portal <span>المبالغ بالجنيه المصري · الحسابات حسب التاريخ المحدد</span></footer>
       </div>
     </main>
   </div>;
