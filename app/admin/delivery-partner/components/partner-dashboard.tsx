@@ -18,6 +18,17 @@ function Money({value, small = false}:{value:number;small?:boolean}) {
   return <span className={small ? styles.moneySmall : styles.money} dir="ltr">{money(value)} <span>EGP</span></span>;
 }
 
+function PartnerLogo({partner, compact=false}:{partner:Partner;compact?:boolean}) {
+  const [failed,setFailed]=useState(false);
+  const logo=partner.logo_url;
+  return <span className={compact?styles.avatarSmall:styles.avatar}>
+    {logo&&!failed?(
+      // eslint-disable-next-line @next/next/no-img-element
+      <img src={logo} alt={'شعار '+partner.name} referrerPolicy="no-referrer" onError={()=>setFailed(true)} width={compact?33:40} height={compact?33:40}/>
+    ):compact?partner.name.slice(0,1):<Building2 size={20}/>}
+  </span>;
+}
+
 export function PartnerDashboard({data, partners, partner, date, today, logout}:{data:Report;partners:Partner[];partner:Partner;date:string;today:string;logout:()=>Promise<void>}) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -30,9 +41,9 @@ export function PartnerDashboard({data, partners, partner, date, today, logout}:
   const paid = Number(data.paid);
   const paidPercent = total>0 ? Math.min(100,Math.max(0,paid/total*100)) : 0;
   const costs = [
-    {label:'فواتير المطاعم', amount:Number(data.restaurant), icon:Receipt, color:'blue'},
-    {label:'الميكروباصات', amount:Number(data.bus_fee), icon:Bus, color:'violet'},
-    {label:'أجور التوصيل', amount:Number(data.delivery_fee), icon:Bike, color:'teal'},
+    {label:'فواتير المطاعم', amount:Number(data.restaurant), icon:Receipt, color:'green'},
+    {label:'الميكروباصات', amount:Number(data.bus_fee), icon:Bus, color:'lime'},
+    {label:'أجور التوصيل', amount:Number(data.delivery_fee), icon:Bike, color:'forest'},
   ];
   const riders = data.riders.filter(r=>matches(r.name+' '+r.phone,query));
   const trips = data.trips.filter(t=>(!riderFilter||t.rider_id===riderFilter)&&matches(t.name+' '+t.invoices.map(i=>i.code+' '+i.store).join(' '),tripQuery));
@@ -40,7 +51,7 @@ export function PartnerDashboard({data, partners, partner, date, today, logout}:
   return <div dir="rtl" className={styles.shell+' print:hidden'}>
     <aside className={styles.sidebar}>
       <div className={styles.brand}><span className={styles.brandMark}>N</span><div><strong dir="ltr">navienty<span>.</span></strong><small dir="ltr">PARTNER PORTAL</small></div></div>
-      <div className={styles.workspace}><span className={styles.avatar}><Building2 size={20}/></span><div><small>مساحة العمل</small><strong>{partner.name}</strong></div></div>
+      <div className={styles.workspace}><PartnerLogo key={partner.id+(partner.logo_url??"")} partner={partner}/><div><small>مساحة العمل</small><strong>{partner.name}</strong></div></div>
       <nav aria-label="أقسام لوحة الشريك" className={styles.nav}>
         <small>الحسابات المالية</small>
         <a className={styles.active} href="#partner-overview"><LayoutDashboard size={18}/> نظرة عامة</a>
@@ -51,7 +62,7 @@ export function PartnerDashboard({data, partners, partner, date, today, logout}:
       <div className={styles.sidebarBottom}><div className={styles.secure}><ShieldCheck size={19}/><div><strong>حساب شركة التوصيل</strong><small>عرض الحسابات المالية الخاصة بك</small></div></div><form action={logout}><button className={styles.logout} type="submit">تسجيل الخروج <ArrowUpRight size={16}/></button></form></div>
     </aside>
     <main className={styles.main}>
-      <header className={styles.topbar}><div className={styles.breadcrumb}><span>بوابة الشركاء</span><span>/</span><strong>الحسابات المالية</strong></div><div className={styles.topAccount}><span className={styles.statusDot}/><span>{partner.name}</span><span className={styles.avatarSmall}>{partner.name.slice(0,1)}</span></div></header>
+      <header className={styles.topbar}><div className={styles.breadcrumb}><span>بوابة الشركاء</span><span>/</span><strong>الحسابات المالية</strong></div><div className={styles.topAccount}><span className={styles.statusDot}/><span>{partner.name}</span><PartnerLogo key={partner.id+(partner.logo_url??"")} partner={partner} compact/></div></header>
       <div className={styles.content} id="partner-overview">
         <div className={styles.heading}><div><p className={styles.eyebrow}>FINANCIAL WORKSPACE</p><h1>الحسابات المالية</h1><p>تابع مصروفات الرحلات ومستحقات شركتك في مكان واحد.</p></div><div className={styles.actions}><button className={styles.secondaryButton} onClick={()=>startTransition(()=>router.refresh())} disabled={pending}><RefreshCw size={16} className={pending?styles.spin:undefined}/>{pending?'جارٍ التحديث':'تحديث'}</button><button className={styles.primaryButton} onClick={()=>window.print()}><ArrowDownToLine size={17}/> تصدير التقرير PDF</button></div></div>
         <form method="get" className={styles.filters}>
