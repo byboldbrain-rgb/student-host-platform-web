@@ -25,3 +25,7 @@
 /* Overview now shows two operational KPIs; payment detail lives in settlement. */
 .hero{min-height:210px;justify-content:center}.heroTop{margin-bottom:14px}.heroGrid .costCard{align-content:center}
 @media(max-width:590px){.hero{min-height:200px}}
+
+/* Navienty Now identity: preserve logo aspect ratio and fit the sidebar. */
+.brandMark{width:48px;height:48px;flex:0 0 48px;overflow:hidden;background:#fff;border:1px solid var(--line)}.brandMark img{display:block;width:100%;height:100%;object-fit:contain}.brand strong{font-size:20px;letter-spacing:-.8px;white-space:nowrap}.brand small{font-size:9px;letter-spacing:1.35px}
+@media(max-width:1150px){.brand{gap:8px;padding-inline:0}.brandMark{width:40px;height:40px;flex-basis:40px}.brand strong{font-size:18px}}
