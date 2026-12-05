@@ -15,6 +15,7 @@ const refresh = () => {
   revalidatePath('/admin/now/delivery-partners');
   revalidatePath('/admin/now/delivery-partners/setup');
   revalidatePath('/admin/now');
+  revalidatePath('/admin/delivery-partner');
 };
 export async function createPartner(f: FormData) {
   const db = await adminOnly();
@@ -22,7 +23,7 @@ export async function createPartner(f: FormData) {
   if (!name || name.length > 120) throw Error('اسم الشركة غير صحيح');
   const { data: existing, error: lookupError } = await db.from('dp_partners').select('id').eq('name', name).limit(1);
   if (lookupError || existing?.length) throw Error('راجع اسم الشركة؛ قد تكون مسجلة بالفعل');
-  const { error } = await db.from('dp_partners').insert({ name });
+  const { error } = await db.from('dp_partners').insert({ name, logo_url: logoUrl(field(f,'logo_url')) });
   if (error) throw Error('تعذر إضافة الشركة');
   refresh();
 }
@@ -77,5 +78,23 @@ export async function setStaffAccess(f: FormData) {
   }
   const { error } = await db.from('dp_staff').upsert({ user_id:user, is_active:enabled },{onConflict:'user_id'});
   if (error) throw Error('تعذر تحديث الصلاحية');
+  refresh();
+}
+
+function logoUrl(value: string): string | null {
+  if (!value) return null;
+  if (value.length > 2048 || /\s/.test(value)) throw Error('رابط الشعار غير صحيح');
+  let parsed: URL;
+  try { parsed = new URL(value); } catch { throw Error('رابط الشعار غير صحيح'); }
+  if (parsed.protocol !== 'https:' || parsed.username || parsed.password) throw Error('استخدم رابط صورة HTTPS بدون بيانات دخول');
+  if (parsed.href.length > 2048) throw Error('رابط الشعار طويل جداً');
+  return parsed.href;
+}
+export async function updatePartnerLogo(f: FormData) {
+  const db = await adminOnly();
+  const partner = uuid(field(f,'partner'));
+  await checkPartner(db, partner);
+  const { error } = await db.from('dp_partners').update({logo_url:logoUrl(field(f,'logo_url'))}).eq('id',partner);
+  if (error) throw Error('تعذر حفظ شعار الشركة');
   refresh();
 }
