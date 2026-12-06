@@ -4,7 +4,7 @@ import { createAdminClient } from '@/src/lib/supabase/admin';
 import { createClient } from '@/src/lib/supabase/server';
 import { requireNowAdmin } from '@/app/admin/now/lib/admin-data';
 
-export type Invoice = {code:string;store:string;amount:number};
+export type Invoice = {code:string;store:string;amount:number;manual?:boolean};
 export type Amounts = {restaurant:number;bus_fee:number;delivery_fee:number};
 export type Report = Amounts & {paid:number;closed_at:string|null;riders:Array<Amounts & {rider_id:string;name:string;phone:string;trips:number}>;trips:Array<Amounts & {id:string;rider_id:string;name:string;phone:string;created_at:string;invoices:Invoice[]}>};
 export type Partner = {id:string;name:string;logo_url?:string|null};
