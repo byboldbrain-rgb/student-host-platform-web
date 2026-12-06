@@ -36,3 +36,16 @@ export async function recordPartnerPayment(f:FormData){
  const {error}=await createAdminClient().rpc('dp_record_payment',{p_partner:partner,p_date:date,p_amount:amount(field(f,'payment')),p_reference:reference,p_actor:actor.user_id});
  if(error)throw Error('تعذر تسجيل السداد: راجع الرصيد والمرجع وحالة التقفيل');refresh();
 }
+
+export async function editPartnerTrip(f:FormData){
+ const actor=await employee(),partner=uuid(field(f,'partner')),date=checkedDate(field(f,'date'));
+ if(!(await partnersForEmployee()).some(p=>p.id===partner))throw Error('غير مصرح');
+ const revision=field(f,'revision'),name=field(f,'name'),phone=field(f,'phone'),reason=field(f,'reason');
+ if(!/^\d+$/.test(revision)||!Number.isSafeInteger(Number(revision))||!name||name.length>100||!/^01[0-9]{9}$/.test(phone)||!reason||reason.length>300)throw Error('راجع البيانات');
+ const ids=f.getAll('invoice').map(String),values=f.getAll('amount').map(String);
+ if(ids.length!==values.length||!ids.length||ids.length>30||new Set(ids).size!==ids.length)throw Error('راجع الفواتير');
+ const invoices=ids.map((id,i)=>({id:uuid(id),amount:amount(values[i])}));
+ const {error}=await createAdminClient().rpc('dp_edit_trip',{p_trip:uuid(field(f,'trip')),p_partner:partner,p_date:date,p_revision:Number(revision),p_name:name,p_phone:phone,p_bus:amount(field(f,'bus')),p_delivery:amount(field(f,'delivery')),p_invoices:invoices,p_reason:reason,p_actor:actor.user_id});
+ if(error)throw Error('تعذر التعديل: راجع البيانات أو حالة اليوم');
+ refresh();
+}
