@@ -5,7 +5,7 @@ import { createClient } from '@/src/lib/supabase/server';
 import { requireNowAdmin } from '@/app/admin/now/lib/admin-data';
 
 export type Invoice = {code:string;store:string;amount:number;manual?:boolean};
-export type Amounts = {restaurant:number;bus_fee:number;delivery_fee:number};
+export type Amounts = {restaurant:number;bus_fee:number;delivery_fee:number;rider_advance?:number};
 export type Report = Amounts & {paid:number;closed_at:string|null;riders:Array<Amounts & {rider_id:string;name:string;phone:string;trips:number}>;trips:Array<Amounts & {id:string;rider_id:string;name:string;phone:string;created_at:string;invoices:Invoice[]}>};
 export type Partner = {id:string;name:string;logo_url?:string|null};
 export function cairoDate(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Cairo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());}
@@ -54,7 +54,7 @@ export async function partnerRiders(partner:string){
  return data??[];
 }
 
-export type EditableTrip={id:string;revision:number;rider_id:string;name:string;phone:string;created_at:string;bus_fee:number;delivery_fee:number;invoices:Array<Invoice&{id:string}>};
+export type EditableTrip={id:string;revision:number;rider_id:string;name:string;phone:string;created_at:string;bus_fee:number;delivery_fee:number;rider_advance?:number;invoices:Array<Invoice&{id:string}>};
 export async function editableTrips(partner:string,date:string){
  const allowed=await partnersForEmployee();
  if(!allowed.some(x=>x.id===partner))redirect('/admin/unauthorized');

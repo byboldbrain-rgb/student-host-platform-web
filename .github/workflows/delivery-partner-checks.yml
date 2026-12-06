@@ -38,6 +38,8 @@ jobs:
           psql -h localhost -U postgres -d settlement_test -v ON_ERROR_STOP=1 -f docs/delivery-partner-finance/test-edit-trips.sql
           psql -h localhost -U postgres -d settlement_test -v ON_ERROR_STOP=1 -f docs/delivery-partner-finance/manual-invoices.sql
           psql -h localhost -U postgres -d settlement_test -v ON_ERROR_STOP=1 -f docs/delivery-partner-finance/test-manual-invoices.sql
+          psql -h localhost -U postgres -d settlement_test -v ON_ERROR_STOP=1 -f docs/delivery-partner-finance/edit-additions-advances.sql
+          psql -h localhost -U postgres -d settlement_test -v ON_ERROR_STOP=1 -f docs/delivery-partner-finance/test-edit-additions-advances.sql
   typecheck:
     runs-on: ubuntu-latest
     steps:
