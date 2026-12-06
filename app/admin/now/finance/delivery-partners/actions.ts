@@ -7,9 +7,15 @@ function amount(v:string){if(!/^\d{1,10}(\.\d{1,2})?$/.test(v))throw Error('أد
 export async function recordTrip(f:FormData){
  const actor=await employee(); const partner=uuid(field(f,'partner'));const date=checkedDate(field(f,'date'));
  if(!(await partnersForEmployee()).some(p=>p.id===partner))throw Error('غير مصرح');
- const ids=f.getAll('order').map(String),values=f.getAll('amount').map(String);
- if(ids.length!==values.length||!ids.length||ids.length>30||new Set(ids).size!==ids.length)throw Error('راجع الطلبات');
- const invoices=ids.map((id,i)=>({order_id:uuid(id),amount:amount(values[i])}));
+ const ids=f.getAll('order').map(String),values=f.getAll('amount').map(String),kinds=f.getAll('invoice_kind').map(String),stores=f.getAll('manual_store').map(v=>String(v).trim());
+ const linked=ids.filter(Boolean);
+ if(ids.length!==values.length||!ids.length||ids.length>30||new Set(linked).size!==linked.length||kinds.length!==ids.length||stores.length!==ids.length)throw Error('راجع الطلبات والفواتير');
+ const invoices=ids.map((id,i)=>{
+   const value=amount(values[i]);
+   if(kinds[i]==='manual'&&!id&&stores[i]&&stores[i].length<=120)return {manual_store:stores[i],amount:value};
+   if(kinds[i]==='linked'&&id&&!stores[i])return {order_id:uuid(id),amount:value};
+   throw Error('راجع نوع الفاتورة واسم المطعم');
+ });
  const phone=field(f,'phone'),name=field(f,'name');
  if(!/^01[0-9]{9}$/.test(phone)||!name||name.length>100)throw Error('راجع بيانات المندوب');
  const {error}=await createAdminClient().rpc('dp_record_trip',{p_id:uuid(field(f,'request')),p_partner:partner,p_date:date,p_name:name,p_phone:phone,p_bus:amount(field(f,'bus')),p_delivery:amount(field(f,'delivery')),p_invoices:invoices,p_actor:actor.user_id});
