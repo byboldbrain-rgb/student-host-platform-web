@@ -53,3 +53,12 @@ export async function partnerRiders(partner:string){
  if(error)throw Error('تعذر تحميل المناديب');
  return data??[];
 }
+
+export type EditableTrip={id:string;revision:number;rider_id:string;name:string;phone:string;created_at:string;bus_fee:number;delivery_fee:number;invoices:Array<Invoice&{id:string}>};
+export async function editableTrips(partner:string,date:string){
+ const allowed=await partnersForEmployee();
+ if(!allowed.some(x=>x.id===partner))redirect('/admin/unauthorized');
+ const {data,error}=await createAdminClient().rpc('dp_editable_trips',{p_partner:uuid(partner),p_date:checkedDate(date)});
+ if(error)throw Error('تعذر تحميل الرحلات القابلة للتعديل');
+ return (data??[]) as EditableTrip[];
+}
