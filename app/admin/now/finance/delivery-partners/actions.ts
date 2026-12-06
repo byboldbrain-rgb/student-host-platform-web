@@ -51,7 +51,15 @@ export async function editPartnerTrip(f:FormData){
  const ids=f.getAll('invoice').map(String),values=f.getAll('amount').map(String);
  if(ids.length!==values.length||!ids.length||ids.length>30||new Set(ids).size!==ids.length)throw Error('راجع الفواتير');
  const invoices=ids.map((id,i)=>({id:uuid(id),amount:amount(values[i])}));
- const {error}=await createAdminClient().rpc('dp_edit_trip',{p_trip:uuid(field(f,'trip')),p_partner:partner,p_date:date,p_revision:Number(revision),p_name:name,p_phone:phone,p_bus:amount(field(f,'bus')),p_delivery:amount(field(f,'delivery')),p_invoices:invoices,p_reason:reason,p_actor:actor.user_id});
+ const orders=f.getAll('new_order').map(String),stores=f.getAll('new_store').map(v=>String(v).trim()),amounts=f.getAll('new_amount').map(String);
+ if(orders.length!==stores.length||orders.length!==amounts.length||orders.length+ids.length>30||new Set(orders.filter(Boolean)).size!==orders.filter(Boolean).length)throw Error('راجع الفواتير الجديدة');
+ const additions=orders.map((order,i)=>{
+   const value=amount(amounts[i]);
+   if(order&&!stores[i])return {order_id:uuid(order),amount:value};
+   if(!order&&stores[i]&&stores[i].length<=120)return {manual_store:stores[i],amount:value};
+   throw Error('راجع مصدر الفاتورة الجديدة');
+ });
+ const {error}=await createAdminClient().rpc('dp_edit_trip_v2',{p_trip:uuid(field(f,'trip')),p_partner:partner,p_date:date,p_revision:Number(revision),p_name:name,p_phone:phone,p_bus:amount(field(f,'bus')),p_delivery:amount(field(f,'delivery')),p_invoices:invoices,p_reason:reason,p_actor:actor.user_id,p_advance:amount(field(f,'advance')),p_new_invoices:additions});
  if(error)throw Error('تعذر التعديل: راجع البيانات أو حالة اليوم');
  refresh();
 }
