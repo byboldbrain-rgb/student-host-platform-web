@@ -18,7 +18,7 @@ export async function recordTrip(f:FormData){
  });
  const phone=field(f,'phone'),name=field(f,'name');
  if(!/^01[0-9]{9}$/.test(phone)||!name||name.length>100)throw Error('راجع بيانات المندوب');
- const {error}=await createAdminClient().rpc('dp_record_trip',{p_id:uuid(field(f,'request')),p_partner:partner,p_date:date,p_name:name,p_phone:phone,p_bus:amount(field(f,'bus')),p_delivery:amount(field(f,'delivery')),p_invoices:invoices,p_actor:actor.user_id});
+ const {error}=await createAdminClient().rpc('dp_record_trip_v2',{p_id:uuid(field(f,'request')),p_partner:partner,p_date:date,p_name:name,p_phone:phone,p_bus:amount(field(f,'bus')),p_delivery:amount(field(f,'delivery')),p_invoices:invoices,p_actor:actor.user_id,p_advance:amount(field(f,'advance')||'0')});
  if(error)throw Error('لم يتم التسجيل. راجع تكرار الطلب أو إغلاق اليوم.');
  revalidatePath('/admin/now/finance/delivery-partners');revalidatePath('/admin/now/delivery-partners');revalidatePath('/admin/delivery-partner');
 }
