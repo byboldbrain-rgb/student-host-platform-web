@@ -61,5 +61,8 @@ export async function loadWorkspace(role:Role,search:string){
  const allowedIds=filtered.map(o=>o.id);
  const items=allowedIds.length?await now.from('order_items').select('order_id,product_name_ar_snapshot,variant_name_ar_snapshot,quantity,configuration_snapshot').in('order_id',allowedIds):{data:[],error:null};
  if(items.error)throw new Error('تعذر تحميل تفاصيل الطلب');
- return {staff,rows:filtered,work,issues,holds,fleetActive,area:ar.data?.name_ar??'جميع المناطق',stores:sr.data??[],items:items.data??[]};
+ const invoiceResult=isZone&&allowedIds.length?await db.from('dp_invoices').select('order_id').in('order_id',allowedIds):{data:[],error:null};
+ if(invoiceResult.error)throw new Error('تعذر تحميل حالة الحسابات');
+ const accounted=new Set((invoiceResult.data??[]).map(i=>i.order_id));
+ return {staff,rows:filtered,work,issues,holds,fleetActive,accounted,area:ar.data?.name_ar??'جميع المناطق',stores:sr.data??[],items:items.data??[]};
 }
