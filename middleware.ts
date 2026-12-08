@@ -508,6 +508,16 @@ export async function middleware(request: NextRequest) {
     return response
   }
 
+  // Dedicated Now operations workspace. Every page/action checks its own membership.
+  if (pathname === '/admin/now-operations/login') return response
+  if (['/admin/now-operations','/admin/now-operations/agent','/admin/now-operations/zone','/admin/now-operations/team'].includes(pathname)) {
+    if (user) return response
+    const url = request.nextUrl.clone()
+    url.pathname = '/admin/now-operations/login'
+    url.search = ''
+    return NextResponse.redirect(url)
+  }
+
   // These exact routes use dedicated server-side dp_members authorization.
   // Do not grant partner identities general platform admin access.
   if (pathname === '/admin/delivery-partner/login') return response
