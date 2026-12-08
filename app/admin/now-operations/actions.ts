@@ -5,6 +5,7 @@ import { BASE, staffContext, requireSupervisor } from './data';
 const val=(f:FormData,k:string)=>String(f.get(k)??'').trim();
 export async function apply(f:FormData){
  const {staff,db,user}=await staffContext();
+ if(staff.role==='zone_delivery_rider')redirect(BASE+'/rider');
  const path=BASE+(staff.role==='order_management_agent'?'/agent':'/zone');
  const data=Object.fromEntries(['bank_reference','actual_received','prep_minutes','batch_code','pickup_name','pickup_phone','driver_phone','vehicle_number','local_rider_phone','description','category','issue_id'].map(k=>[k,val(f,k)]));
  const action=val(f,'action');
@@ -24,13 +25,13 @@ const passwordValid=(s:string)=>s.length>=12&&s.length<=72&&new TextEncoder().en
 type DB=Awaited<ReturnType<typeof requireSupervisor>>['db'];
 async function fields(db:DB,f:FormData){
  const display_name=val(f,'display_name'),role=val(f,'role'),area=val(f,'service_area_id');
- if(!display_name||display_name.length>100||!['order_management_agent','zone_operations_controller'].includes(role))fail('invalid');
- if(role==='zone_operations_controller'){
+ if(!display_name||display_name.length>100||!['order_management_agent','zone_operations_controller','zone_delivery_rider'].includes(role))fail('invalid');
+ if(role!=='order_management_agent'){
   if(!uuid(area))fail('zone_required');
   const {data,error}=await db.schema('now').from('service_areas').select('id').eq('id',area).eq('is_active',true).maybeSingle();
   if(error||!data)fail('zone_required');
  }
- return {display_name,role,service_area_id:role==='zone_operations_controller'?area:null};
+ return {display_name,role,service_area_id:role==='order_management_agent'?null:area};
 }
 async function target(db:DB,f:FormData){
  const uid=val(f,'user_id');if(!uuid(uid))fail('not_found');

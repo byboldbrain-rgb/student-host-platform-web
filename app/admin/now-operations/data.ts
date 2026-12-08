@@ -4,7 +4,7 @@ import { createClient } from '@/src/lib/supabase/server';
 import { createAdminClient } from '@/src/lib/supabase/admin';
 
 export const BASE='/admin/now-operations';
-export type Role='order_management_agent'|'zone_operations_controller';
+export type Role='order_management_agent'|'zone_operations_controller'|'zone_delivery_rider';
 export type Staff={user_id:string;role:Role;service_area_id:string|null;display_name:string;is_active:boolean};
 export async function identity(){
  const {data:{user}}=await (await createClient()).auth.getUser();
@@ -17,7 +17,7 @@ export async function staffContext(){
  const {data,error}=await db.schema('now').from('operations_staff').select('user_id,role,service_area_id,display_name,is_active').eq('user_id',user.id).eq('is_active',true).maybeSingle();
  if(error||!data) redirect('/admin/unauthorized');
  const staff=data as Staff;
- if((staff.role!=='order_management_agent'&&staff.role!=='zone_operations_controller')||(staff.role==='zone_operations_controller'&&!staff.service_area_id)) redirect('/admin/unauthorized');
+ if((!['order_management_agent','zone_operations_controller','zone_delivery_rider'].includes(staff.role))||(staff.role!=='order_management_agent'&&!staff.service_area_id)) redirect('/admin/unauthorized');
  return {user,db,staff};
 }
 export async function requireSupervisor(){

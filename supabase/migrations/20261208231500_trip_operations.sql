@@ -132,9 +132,11 @@ begin
   inv:=p_data->'invoices';if inv is null or jsonb_typeof(inv)<>'array' or jsonb_array_length(inv) not between 1 and 30 then raise exception 'invalid_invoices';end if;
   if exists(select 1 from now.operations_trip_orders x where x.trip_id=t.id and not exists(select 1 from jsonb_array_elements(inv) j where j->>'order_id'=x.order_id::text)) then raise exception 'missing_invoice';end if;
   if exists(select 1 from jsonb_array_elements(inv) j where nullif(j->>'order_id','') is not null and not exists(select 1 from now.operations_trip_orders x where x.trip_id=t.id and x.order_id=(j->>'order_id')::uuid)) then raise exception 'foreign_invoice';end if;
-  if exists(select 1 from jsonb_array_elements(inv) j where nullif(j->>'order_id','') is null and (coalesce(length(btrim(j->>'manual_store')),0) not between 1 and 120 or coalesce(length(btrim(j->>'receipt_ref')),0) not between 1 and 100)) then raise exception 'manual_reference_required';end if;
+  if exists(select 1 from jsonb_array_elements(inv) j where nullif(j->>'order_id','') is null and nullif(j->>'id','') is null and (coalesce(length(btrim(j->>'manual_store')),0) not between 1 and 120 or coalesce(length(btrim(j->>'receipt_ref')),0) not between 1 and 100)) then raise exception 'manual_reference_required';end if;
   v_bus:=(p_data->>'bus')::numeric;v_delivery:=(p_data->>'delivery')::numeric;v_advance:=(p_data->>'advance')::numeric;
   if v_bus is null or v_delivery is null or v_advance is null or v_bus not between 0 and 9999999999.99 or v_delivery not between 0 and 9999999999.99 then raise exception 'invalid_amount';end if;
+  if (select count(*) from jsonb_array_elements(inv) j where nullif(j->>'order_id','') is not null)<>(select count(distinct j->>'order_id') from jsonb_array_elements(inv) j where nullif(j->>'order_id','') is not null) then raise exception 'duplicate_invoice';end if;
+  if exists(select 1 from jsonb_array_elements(inv) j where nullif(j->>'id','') is not null and not exists(select 1 from public.dp_invoices i where i.id=(j->>'id')::uuid and i.trip_id=t.id and i.order_id is not distinct from nullif(j->>'order_id','')::uuid)) then raise exception 'invalid_existing_invoice';end if;
   select revision into v_revision from public.dp_trips where id=t.id for update;
   if not found then
    if t.account_saved then raise exception 'account_inconsistent';end if;
