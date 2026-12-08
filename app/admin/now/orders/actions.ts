@@ -1,6 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { createAdminClient } from '@/src/lib/supabase/admin';
 
 import {
   AdminOrderNotFoundError,
@@ -65,6 +66,19 @@ export async function transitionOrderAction(
     return errorState(
       `تغيّرت حالة الطلب إلى «${getOrderStatusLabel(currentOrder.status)}». راجع الحالة الحالية قبل تنفيذ خطوة جديدة.`,
     );
+  }
+
+  if (mode === 'confirm_intake') {
+    if (access.platform_role !== 'super_admin') return errorState('ليس لديك صلاحية الإقرار بالدفع من هذه الواجهة.');
+    const { error } = await createAdminClient().schema('now').rpc('operations_confirm_intake', {
+      p_actor: access.user_id, p_order: orderId, p_expected_status: presentedStatus,
+      p_prep_minutes: null, p_bank_reference: null,
+    });
+    if (error) return errorState(rpcErrorMessage(error));
+    revalidatePath('/admin/now'); revalidatePath('/admin/now/orders');
+    revalidatePath(`/admin/now/orders/${orderId}`);
+    revalidatePath('/admin/now-operations/agent'); revalidatePath('/admin/now-operations/zone');
+    return { outcome: 'success', message: `تم تأكيد الطلب ${currentOrder.order_code} وتسجيل الدفع وقبول المطعم وتحويله للمنطقة.` };
   }
 
   let newStatus: OrderStatus;

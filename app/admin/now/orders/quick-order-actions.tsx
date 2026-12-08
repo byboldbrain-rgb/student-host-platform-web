@@ -10,7 +10,7 @@ import {
   X,
 } from 'lucide-react';
 
-import type { OrderStatus } from '../lib/types';
+import type { OrderStatus, PaymentStatus } from '../lib/types';
 import { transitionOrderAction } from './actions';
 import {
   canCancelOrder,
@@ -78,7 +78,7 @@ function HiddenOrderFields({
 }: {
   orderId: string;
   status: OrderStatus;
-  mode: 'next' | 'cancel';
+  mode: 'next' | 'cancel' | 'confirm_intake';
 }) {
   return (
     <>
@@ -94,12 +94,16 @@ export default function QuickOrderActions({
   orderCode,
   status,
   customerPhone,
+  paymentStatus,
+  canConfirmIntake = false,
   variant = 'compact',
 }: {
   orderId: string;
   orderCode: string;
   status: OrderStatus;
   customerPhone?: string;
+  paymentStatus?: PaymentStatus;
+  canConfirmIntake?: boolean;
   variant?: 'compact' | 'detail';
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -115,6 +119,10 @@ export default function QuickOrderActions({
     initialActionState,
   );
   const operation = getNextOrderAction(status);
+  const intake = canConfirmIntake && (
+    (['awaiting_whatsapp_send','waiting_confirmation','confirmed'].includes(status) && ['pending','awaiting_payment','paid'].includes(paymentStatus??''))
+    || (status==='preparing' && ['pending','awaiting_payment'].includes(paymentStatus??''))
+  );
   const canCancel = canCancelOrder(status);
   const contactNumber = customerPhone ? phoneDigits(customerPhone) : '';
   const feedback = cancelState.outcome === 'success' ? cancelState : nextState;
@@ -149,7 +157,12 @@ export default function QuickOrderActions({
   return (
     <div className={variant === 'detail' ? 'space-y-3' : 'min-w-0'}>
       <div className={variant === 'detail' ? 'space-y-2' : 'flex flex-wrap items-center gap-2'}>
-        {operation ? (
+        {intake ? (
+          <form action={nextAction} onSubmit={e=>{if(!window.confirm('بتأكيد الطلب تقرّ باستلام المبلغ فعليًا وتأكيد العميل وقبول المطعم. سيتم تحويل الطلب لمسؤول المنطقة. هل تؤكد؟'))e.preventDefault();}}>
+            <HiddenOrderFields orderId={orderId} status={status} mode="confirm_intake" />
+            <NextSubmitButton label="تأكيد الطلب والدفع والمطعم" pendingLabel="جاري التأكيد…" variant={variant}/>
+          </form>
+        ) : operation ? (
           <form action={nextAction}>
             <HiddenOrderFields orderId={orderId} status={status} mode="next" />
             <NextSubmitButton

@@ -7,7 +7,11 @@ export async function apply(f:FormData){
  const {staff,db,user}=await staffContext();
  const path=BASE+(staff.role==='order_management_agent'?'/agent':'/zone');
  const data=Object.fromEntries(['bank_reference','actual_received','prep_minutes','batch_code','pickup_name','pickup_phone','driver_phone','vehicle_number','local_rider_phone','description','category','issue_id'].map(k=>[k,val(f,k)]));
- const {error}=await db.schema('now').rpc('operations_apply',{p_actor:user.id,p_order:val(f,'order_id'),p_action:val(f,'action'),p_data:data});
+ const action=val(f,'action');
+ const {error}=action==='confirm_intake'
+  ? await db.schema('now').rpc('operations_confirm_intake',{p_actor:user.id,p_order:val(f,'order_id'),p_expected_status:val(f,'current_status'),p_prep_minutes:data.prep_minutes?Number(data.prep_minutes):null,p_bank_reference:data.bank_reference||null})
+  : await db.schema('now').rpc('operations_apply',{p_actor:user.id,p_order:val(f,'order_id'),p_action:action,p_data:data});
+ if(!error){revalidatePath('/admin/now/orders');revalidatePath('/admin/now/orders/'+val(f,'order_id'));revalidatePath(BASE+'/agent');revalidatePath(BASE+'/zone');}
  revalidatePath(path);
  redirect(path+'?'+(error?'error='+encodeURIComponent(error.message.slice(0,200)):'success=1'));
 }
