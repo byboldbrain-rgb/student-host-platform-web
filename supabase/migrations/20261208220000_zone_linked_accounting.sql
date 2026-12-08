@@ -32,4 +32,25 @@ begin
 end;$$;
 revoke all on function public.dp_zone_record_trip(uuid,uuid,uuid,date,text,text,numeric,numeric,jsonb,numeric) from public,anon,authenticated;
 grant execute on function public.dp_zone_record_trip(uuid,uuid,uuid,date,text,text,numeric,numeric,jsonb,numeric) to service_role;
+-- All invoice rows are checked in SQL (no pagination-related partial-trip exposure).
+create function public.dp_zone_list_trips(p_actor uuid,p_date date) returns jsonb
+language plpgsql security invoker set search_path='' as $
+declare v_area uuid; result jsonb;
+begin
+ select service_area_id into v_area from now.operations_staff where user_id=p_actor and is_active and archived_at is null and role='zone_operations_controller';
+ if v_area is null then raise exception 'zone_access_denied' using errcode='42501';end if;
+ if p_date is distinct from (now() at time zone 'Africa/Cairo')::date then raise exception 'zone_current_day_only';end if;
+ select coalesce(jsonb_agg(q.data order by q.created_at desc),'[]'::jsonb) into result from (
+ select t.created_at,jsonb_build_object('id',t.id,'partner_id',t.partner_id,'rider_id',t.rider_id,'business_date',t.business_date,'bus_fee',t.bus_fee,'delivery_fee',t.delivery_fee,'rider_advance',t.rider_advance,'created_at',t.created_at,'partner',p.name,'rider',jsonb_build_object('name',r.name,'phone',r.phone),'invoices',(
+ select jsonb_agg(jsonb_build_object('order_id',i.order_id,'amount',i.amount,'order',jsonb_build_object('order_code',o.order_code,'store_name_ar_snapshot',o.store_name_ar_snapshot)) order by i.id) from public.dp_invoices i join now.orders o on o.id=i.order_id where i.trip_id=t.id
+ )) data
+ from public.dp_trips t join public.dp_riders r on r.id=t.rider_id join public.dp_partners p on p.id=t.partner_id
+ where t.business_date=p_date and exists(select 1 from public.dp_invoices i where i.trip_id=t.id)
+ and not exists(select 1 from public.dp_invoices i left join now.orders o on o.id=i.order_id where i.trip_id=t.id and (o.id is null or o.service_area_id is distinct from v_area))
+ order by t.created_at desc
+ ) q;
+ return result;
+end;$;
+revoke all on function public.dp_zone_list_trips(uuid,date) from public,anon,authenticated;
+grant execute on function public.dp_zone_list_trips(uuid,date) to service_role;
 commit;
