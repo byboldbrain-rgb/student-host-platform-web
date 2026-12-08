@@ -52,7 +52,8 @@ export default async function ZoneWorkspace({params}:{params:{q?:string;error?:s
  {/* eslint-disable-next-line @next/next/no-img-element */}
  <img src={brandLogo} alt="Navienty Now" width={46} height={46} className={styles.logo} referrerPolicy="no-referrer"/>
  <div><h1>عمليات التوصيل · {area}</h1><p>Navienty Now · Zone Operations Controller</p></div></div>
- <div className={styles.actions}><span className={zone.staff}><UserRound size={16}/>{staff.display_name}</span><Link href={path+'?stage=accounts'} className={styles.primary}>حسابات المناديب</Link><AdminLogoutButton/></div></header>
+ <div className={styles.actions}><span className={zone.staff}><UserRound size={16}/>{staff.display_name}</span><AdminLogoutButton/></div></header>
+ <nav className={zone.mainNav}><Link href={path} aria-current="page"><Truck size={17}/> الطلبات</Link><Link href={path+'?stage=accounts'}>حسابات المناديب</Link><Link href={path+'?stage=accounts&mode=new'} className={zone.newInvoice}>+ فاتورة جديدة</Link></nav>
  <section className={zone.queue+' '+styles.panel}>
  <div className={zone.toolbar}><div><h2>الطلبات <span className={zone.total}>{pending.length} نشط</span></h2><p className={styles.hint}>الأقدم أولًا، والطلبات الجديدة في المقدمة</p></div>
  <form method="get" action={path} className={zone.searchForm}><input name="q" aria-label="رقم الأوردر" placeholder="بحث برقم الأوردر" defaultValue={search} className={styles.input}/><button className={styles.secondary} type="submit" aria-label="بحث"><Search size={17}/></button></form><Link href={params.stage?filters(params.stage):path} className={styles.secondary}><RefreshCw size={15}/> تحديث</Link></div>
