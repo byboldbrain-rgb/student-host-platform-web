@@ -182,6 +182,8 @@ export default async function NavientyNowOrderDetailsPage({
                   orderId={order.id}
                   orderCode={order.order_code}
                   status={order.status}
+                  paymentStatus={order.payment_status}
+                  canConfirmIntake={access.platform_role==='super_admin'}
                   customerPhone={order.customer.phone}
                   variant="detail"
                 />

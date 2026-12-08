@@ -17,10 +17,12 @@ import {
 function DesktopOrdersTable({
   orders,
   canManageOrders,
+  canConfirmIntake,
   returnTo,
 }: {
   orders: AdminOrderListItem[];
   canManageOrders: boolean;
+  canConfirmIntake: boolean;
   returnTo: string;
 }) {
   return (
@@ -123,6 +125,8 @@ function DesktopOrdersTable({
                           orderId={order.id}
                           orderCode={order.order_code}
                           status={order.status}
+                          paymentStatus={order.payment_status}
+                          canConfirmIntake={canConfirmIntake}
                           customerPhone={order.customer.phone}
                         />
                       ) : null}
@@ -153,10 +157,12 @@ function DesktopOrdersTable({
 function MobileOrdersList({
   orders,
   canManageOrders,
+  canConfirmIntake,
   returnTo,
 }: {
   orders: AdminOrderListItem[];
   canManageOrders: boolean;
+  canConfirmIntake: boolean;
   returnTo: string;
 }) {
   return (
@@ -246,6 +252,8 @@ function MobileOrdersList({
                     orderId={order.id}
                     orderCode={order.order_code}
                     status={order.status}
+                          paymentStatus={order.payment_status}
+                          canConfirmIntake={canConfirmIntake}
                     customerPhone={order.customer.phone}
                   />
                 ) : (
@@ -277,6 +285,7 @@ function MobileOrdersList({
 export default function OrdersList(props: {
   orders: AdminOrderListItem[];
   canManageOrders: boolean;
+  canConfirmIntake: boolean;
   returnTo: string;
 }) {
   return (

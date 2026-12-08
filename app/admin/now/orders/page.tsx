@@ -138,6 +138,7 @@ export default async function NavientyNowOrdersPage({
         <OrdersList
           orders={data.items}
           canManageOrders={access.permissions.manage_orders}
+          canConfirmIntake={access.platform_role==='super_admin'}
           returnTo={currentOrdersUrl}
         />
       ) : (
