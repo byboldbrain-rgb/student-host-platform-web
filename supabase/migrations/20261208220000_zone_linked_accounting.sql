@@ -34,7 +34,7 @@ revoke all on function public.dp_zone_record_trip(uuid,uuid,uuid,date,text,text,
 grant execute on function public.dp_zone_record_trip(uuid,uuid,uuid,date,text,text,numeric,numeric,jsonb,numeric) to service_role;
 -- All invoice rows are checked in SQL (no pagination-related partial-trip exposure).
 create function public.dp_zone_list_trips(p_actor uuid,p_date date) returns jsonb
-language plpgsql security invoker set search_path='' as $
+language plpgsql security invoker set search_path='' as $$
 declare v_area uuid; result jsonb;
 begin
  select service_area_id into v_area from now.operations_staff where user_id=p_actor and is_active and archived_at is null and role='zone_operations_controller';
@@ -50,7 +50,7 @@ begin
  order by t.created_at desc
  ) q;
  return result;
-end;$;
+end;$$;
 revoke all on function public.dp_zone_list_trips(uuid,date) from public,anon,authenticated;
 grant execute on function public.dp_zone_list_trips(uuid,date) to service_role;
 commit;
