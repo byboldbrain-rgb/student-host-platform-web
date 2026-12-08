@@ -128,7 +128,7 @@ export default async function NavientyNowOrdersPage({
 
         <div className="flex flex-wrap items-center justify-end gap-2">
           <p className="text-xs font-medium text-slate-600">
-            {formatCount(data.pagination.total_filtered)} طلب · التحديث يدوي
+            {formatCount(data.pagination.total_filtered)} طلب · تحديث تلقائي
           </p>
           <OrderNotificationsButton />
         </div>

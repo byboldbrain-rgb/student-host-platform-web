@@ -39,22 +39,27 @@ export async function loadWorkspace(role:Role,search:string){
  let query=now.from('orders').select('id,order_code,status,payment_status,customer_name,customer_phone,store_id,store_name_ar_snapshot,service_area_id,area_name_ar_snapshot,address,landmark,notes,total_amount,created_at,order_group_id').order('created_at',{ascending:false});
  if(isZone)query=query.eq('service_area_id',staff.service_area_id!);
  if(search)query=query.eq('order_code',search);
- else query=query.gte('created_at',new Date(Date.now()-7*86400000).toISOString());
+ else query=query.or('status.not.in.(delivered,cancelled),created_at.gte.'+new Date(Date.now()-7*86400000).toISOString());
  const result=await query.limit(200);if(result.error)throw new Error(result.error.message);
  const rows=(result.data??[]) as Order[];
  const ids=rows.map(o=>o.id);
- const [wr,ir,ar,sr]=await Promise.all([
+ const [wr,ir,ar,sr,fr]=await Promise.all([
  ids.length?now.from('operations_work').select('order_id,stage,agent_id,controller_id,prep_eta,batch_code,pickup_name,pickup_phone,driver_phone,vehicle_number,departed_at,local_rider_phone,updated_at').in('order_id',ids):Promise.resolve({data:[],error:null}),
  ids.length?now.from('operations_issues').select('id,order_id,category,description,status').in('order_id',ids).eq('status','open'):Promise.resolve({data:[],error:null}),
  isZone?now.from('service_areas').select('name_ar').eq('id',staff.service_area_id!).maybeSingle():Promise.resolve({data:null,error:null}),
- ids.length?now.from('stores').select('id,phone,whatsapp_number').in('id',[...new Set(rows.map(o=>o.store_id))]):Promise.resolve({data:[],error:null})
+ ids.length?now.from('stores').select('id,phone,whatsapp_number').in('id',[...new Set(rows.map(o=>o.store_id))]):Promise.resolve({data:[],error:null}),
+ ids.length?db.from('fleet_order_ops').select('order_id,stage').in('order_id',ids):Promise.resolve({data:[],error:null})
  ]);
- if(wr.error||ir.error||ar.error||sr.error)throw new Error('تعذر تحميل البيانات التشغيلية');
+ if(wr.error||ir.error||ar.error||sr.error||fr.error)throw new Error('تعذر تحميل البيانات التشغيلية');
  const work=new Map((wr.data as Work[]).map(w=>[w.order_id,w]));
  const issues=(ir.data as Issue[]);
- const filtered=rows.filter(o=>!isZone||zoneStages.includes(work.get(o.id)?.stage??'new'));
+ const fleetActive=new Set((fr.data??[]).filter(f=>f.stage!=='new').map(f=>f.order_id));
+ const waiting=isZone?rows.filter(o=>!['delivered','cancelled'].includes(o.status)&&(o.status==='preparing'||o.status==='out_for_delivery'||zoneStages.includes(work.get(o.id)?.stage??'new'))&&(!zoneStages.includes(work.get(o.id)?.stage??'new')||o.payment_status!=='paid'||fleetActive.has(o.id))):[];
+ const waitingIds=new Set(waiting.map(o=>o.id));
+ const holds=waiting.map(o=>({id:o.id,order_code:o.order_code,store:o.store_name_ar_snapshot,reason:fleetActive.has(o.id)?'الطلب يُدار عبر Fleet':o.payment_status!=='paid'?'بانتظار التحقق من الدفع':'بانتظار استكمال التحويل'}));
+ const filtered=rows.filter(o=>!isZone||(zoneStages.includes(work.get(o.id)?.stage??'new')&&!waitingIds.has(o.id)));
  const allowedIds=filtered.map(o=>o.id);
  const items=allowedIds.length?await now.from('order_items').select('order_id,product_name_ar_snapshot,variant_name_ar_snapshot,quantity,configuration_snapshot').in('order_id',allowedIds):{data:[],error:null};
  if(items.error)throw new Error('تعذر تحميل تفاصيل الطلب');
- return {staff,rows:filtered,work,issues,area:ar.data?.name_ar??'جميع المناطق',stores:sr.data??[],items:items.data??[]};
+ return {staff,rows:filtered,work,issues,holds,fleetActive,area:ar.data?.name_ar??'جميع المناطق',stores:sr.data??[],items:items.data??[]};
 }
