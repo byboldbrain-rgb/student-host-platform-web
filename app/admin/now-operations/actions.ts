@@ -11,15 +11,88 @@ export async function apply(f:FormData){
  revalidatePath(path);
  redirect(path+'?'+(error?'error='+encodeURIComponent(error.message.slice(0,200)):'success=1'));
 }
-export async function assign(f:FormData){
+const teamPath=BASE+'/team';
+const fail=(code:string):never=>redirect(teamPath+'?error='+encodeURIComponent(code));
+function done(code:string):never{revalidatePath(teamPath);redirect(teamPath+'?success='+code);}
+const uuid=(s:string)=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
+const emailValid=(s:string)=>s.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
+const passwordValid=(s:string)=>s.length>=12&&s.length<=72&&new TextEncoder().encode(s).length<=72;
+type DB=Awaited<ReturnType<typeof requireSupervisor>>['db'];
+async function fields(db:DB,f:FormData){
+ const display_name=val(f,'display_name'),role=val(f,'role'),area=val(f,'service_area_id');
+ if(!display_name||display_name.length>100||!['order_management_agent','zone_operations_controller'].includes(role))fail('invalid');
+ if(role==='zone_operations_controller'){
+  if(!uuid(area))fail('zone_required');
+  const {data,error}=await db.schema('now').from('service_areas').select('id').eq('id',area).eq('is_active',true).maybeSingle();
+  if(error||!data)fail('zone_required');
+ }
+ return {display_name,role,service_area_id:role==='zone_operations_controller'?area:null};
+}
+async function target(db:DB,f:FormData){
+ const uid=val(f,'user_id');if(!uuid(uid))fail('not_found');
+ const {data:staff,error}=await db.schema('now').from('operations_staff').select('user_id,role,service_area_id,is_active,archived_at,updated_at').eq('user_id',uid).maybeSingle();
+ if(error||!staff)fail('not_found');
+ const [admin,fleet]=await Promise.all([db.from('admin_users').select('id').eq('id',uid).maybeSingle(),db.from('fleet_staff_accounts').select('user_id').eq('user_id',uid).maybeSingle()]);
+ if(admin.error||fleet.error||admin.data||fleet.data)fail('not_dedicated');
+ return {uid,staff:staff!};
+}
+export async function createEmployee(f:FormData){
  const {db}=await requireSupervisor();
- const uid=val(f,'user_id'),name=val(f,'display_name'),role=val(f,'role'),area=val(f,'service_area_id');
- if(!name||!['order_management_agent','zone_operations_controller'].includes(role))redirect(BASE+'/team?error=invalid');
- const {data:{user},error:authError}=await db.auth.admin.getUserById(uid);
- if(authError||!user)redirect(BASE+'/team?error=user');
- const {data:existingAdmin}=await db.from('admin_users').select('id').eq('id',uid).maybeSingle();
- const {data:existingFleet}=await db.from('fleet_staff_accounts').select('user_id').eq('user_id',uid).maybeSingle();
- if(existingAdmin||existingFleet)redirect(BASE+'/team?error=use_dedicated_account');
- const {error}=await db.schema('now').from('operations_staff').upsert({user_id:uid,display_name:name,role,service_area_id:role==='zone_operations_controller'?area:null,is_active:val(f,'is_active')==='true',updated_at:new Date().toISOString()});
- revalidatePath(BASE+'/team');redirect(BASE+'/team?'+(error?'error=assignment':'success=1'));
+ const values=await fields(db,f);
+ const email=val(f,'email').toLowerCase(),password=String(f.get('password')??'');
+ if(!emailValid(email))fail('email');
+ if(!passwordValid(password))fail('password');
+ const {data,error}=await db.auth.admin.createUser({email,password,email_confirm:true,app_metadata:{navienty_operations_staff:true},user_metadata:{full_name:values.display_name}});
+ if(error||!data.user)fail(error?.code==='email_exists'||error?.code==='user_already_exists'?'email_exists':'auth_create');
+ const uid=data.user!.id;
+ const membership=await db.schema('now').from('operations_staff').insert({user_id:uid,...values,is_active:val(f,'is_active')!=='false'});
+ if(membership.error){
+  const check=await db.schema('now').from('operations_staff').select('user_id').eq('user_id',uid).maybeSingle();
+  if(!check.error&&!check.data){
+   const cleanup=await db.auth.admin.deleteUser(uid);
+   if(cleanup.error)fail('cleanup_required');
+  }else if(check.error)fail('cleanup_required');
+  else done('created');
+  fail('assignment');
+ }
+ done('created');
+}
+export async function updateEmployee(f:FormData){
+ const {db}=await requireSupervisor();const {uid,staff}=await target(db,f);
+ if(staff.archived_at)fail('archived');
+ const values=await fields(db,f);
+ const {data,error}=await db.schema('now').from('operations_staff').update({...values,is_active:val(f,'is_active')==='true',updated_at:new Date().toISOString()}).eq('user_id',uid).eq('updated_at',staff.updated_at).is('archived_at',null).select('user_id').maybeSingle();
+ if(error)fail(error.message.includes('operations_staff_has_open_work')?'open_work':'assignment');
+ if(!data)fail('stale');
+ done('updated');
+}
+export async function updateEmployeeCredentials(f:FormData){
+ const {db}=await requireSupervisor();const {uid,staff}=await target(db,f);
+ if(staff.archived_at)fail('archived');
+ const email=val(f,'email').toLowerCase(),password=String(f.get('password')??'');
+ if(!emailValid(email))fail('email');
+ if(password&&!passwordValid(password))fail('password');
+ const current=await db.auth.admin.getUserById(uid);
+ if(current.error||!current.data.user)fail('not_found');
+ const emailChanged=current.data.user?.email?.toLowerCase()!==email;
+ if(!emailChanged&&!password)done('updated');
+ const {error}=await db.auth.admin.updateUserById(uid,{...(emailChanged?{email,email_confirm:true}:{}),...(password?{password}:{})});
+ if(error)fail(error.code==='email_exists'||error.code==='user_already_exists'?'email_exists':'auth_update');
+ done('credentials');
+}
+export async function archiveEmployee(f:FormData){
+ const {db}=await requireSupervisor();const {uid,staff}=await target(db,f);
+ if(val(f,'confirm')!=='yes')fail('confirm');
+ if(staff.archived_at)done('archived');
+ const time=new Date().toISOString();
+ const {data,error}=await db.schema('now').from('operations_staff').update({archived_at:time,is_active:false,updated_at:time}).eq('user_id',uid).eq('updated_at',staff.updated_at).is('archived_at',null).select('user_id').maybeSingle();
+ if(error)fail(error.message.includes('operations_staff_has_open_work')?'open_work':'assignment');
+ if(!data)fail('stale');
+ done('archived');
+}
+export async function restoreEmployee(f:FormData){
+ const {db}=await requireSupervisor();const {uid,staff}=await target(db,f);
+ if(!staff.archived_at)fail('invalid');
+ const {data,error}=await db.schema('now').from('operations_staff').update({archived_at:null,is_active:false,updated_at:new Date().toISOString()}).eq('user_id',uid).eq('updated_at',staff.updated_at).select('user_id').maybeSingle();
+ if(error||!data)fail('assignment');done('restored');
 }
