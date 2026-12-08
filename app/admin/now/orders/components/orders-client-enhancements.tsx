@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { LoaderCircle, RefreshCw } from 'lucide-react';
 
 import { formatOrderAge } from '../order-helpers';
+import OperationsAutoRefresh from '@/app/admin/now-operations/auto-refresh';
 
 function isTypingTarget(target: EventTarget | null) {
   return target instanceof HTMLElement
@@ -93,5 +94,5 @@ export default function OrdersClientEnhancements() {
     };
   }, []);
 
-  return <span data-orders-live-region className="sr-only" aria-live="polite" />;
+  return <><OperationsAutoRefresh/><span data-orders-live-region className="sr-only" aria-live="polite" /></>;
 }
