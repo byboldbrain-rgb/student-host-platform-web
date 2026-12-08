@@ -1,0 +1,60 @@
+import 'server-only';
+import { redirect } from 'next/navigation';
+import { createClient } from '@/src/lib/supabase/server';
+import { createAdminClient } from '@/src/lib/supabase/admin';
+
+export const BASE='/admin/now-operations';
+export type Role='order_management_agent'|'zone_operations_controller';
+export type Staff={user_id:string;role:Role;service_area_id:string|null;display_name:string;is_active:boolean};
+export async function identity(){
+ const {data:{user}}=await (await createClient()).auth.getUser();
+ if(!user) redirect(BASE+'/login');
+ return user;
+}
+export async function staffContext(){
+ const user=await identity();
+ const db=createAdminClient();
+ const {data,error}=await db.schema('now').from('operations_staff').select('user_id,role,service_area_id,display_name,is_active').eq('user_id',user.id).eq('is_active',true).maybeSingle();
+ if(error||!data) redirect('/admin/unauthorized');
+ const staff=data as Staff;
+ if((staff.role!=='order_management_agent'&&staff.role!=='zone_operations_controller')||(staff.role==='zone_operations_controller'&&!staff.service_area_id)) redirect('/admin/unauthorized');
+ return {user,db,staff};
+}
+export async function requireSupervisor(){
+ const user=await identity();const db=createAdminClient();
+ const {data}=await db.from('admin_users').select('id').eq('id',user.id).eq('role','super_admin').eq('is_active',true).maybeSingle();
+ if(!data)redirect('/admin/unauthorized');
+ return {user,db};
+}
+export const agentStages=['new','customer_confirmed','payment_verified'];
+export const zoneStages=['restaurant_confirmed','accepted','dispatch_requested','rider_assigned','picked_up','microbus_departed','local_rider_notified','zone_received','out_for_delivery','delivered'];
+export type Work={order_id:string;stage:string;agent_id:string|null;controller_id:string|null;prep_eta:string|null;batch_code:string|null;pickup_name:string|null;pickup_phone:string|null;driver_phone:string|null;vehicle_number:string|null;departed_at:string|null;local_rider_phone:string|null;updated_at:string};
+export type Issue={id:string;order_id:string;category:string;description:string;status:string};
+export type Order={id:string;order_code:string;status:string;payment_status:string;customer_name:string;customer_phone:string;store_id:string;store_name_ar_snapshot:string;service_area_id:string;area_name_ar_snapshot:string;address:string;landmark:string|null;notes:string|null;total_amount:number;created_at:string;order_group_id:string|null};
+export async function loadWorkspace(role:Role,search:string){
+ const {staff,db}=await staffContext();
+ if(staff.role!==role)redirect(BASE);
+ const now=db.schema('now');
+ const isZone=role==='zone_operations_controller';
+ let query=now.from('orders').select('id,order_code,status,payment_status,customer_name,customer_phone,store_id,store_name_ar_snapshot,service_area_id,area_name_ar_snapshot,address,landmark,notes,total_amount,created_at,order_group_id').order('created_at',{ascending:false});
+ if(isZone)query=query.eq('service_area_id',staff.service_area_id!);
+ if(search)query=query.eq('order_code',search);
+ else query=query.gte('created_at',new Date(Date.now()-7*86400000).toISOString());
+ const result=await query.limit(200);if(result.error)throw new Error(result.error.message);
+ const rows=(result.data??[]) as Order[];
+ const ids=rows.map(o=>o.id);
+ const [wr,ir,ar,sr]=await Promise.all([
+ ids.length?now.from('operations_work').select('order_id,stage,agent_id,controller_id,prep_eta,batch_code,pickup_name,pickup_phone,driver_phone,vehicle_number,departed_at,local_rider_phone,updated_at').in('order_id',ids):Promise.resolve({data:[],error:null}),
+ ids.length?now.from('operations_issues').select('id,order_id,category,description,status').in('order_id',ids).eq('status','open'):Promise.resolve({data:[],error:null}),
+ isZone?now.from('service_areas').select('name_ar').eq('id',staff.service_area_id!).maybeSingle():Promise.resolve({data:null,error:null}),
+ ids.length?now.from('stores').select('id,phone,whatsapp_number').in('id',[...new Set(rows.map(o=>o.store_id))]):Promise.resolve({data:[],error:null})
+ ]);
+ if(wr.error||ir.error||ar.error||sr.error)throw new Error('تعذر تحميل البيانات التشغيلية');
+ const work=new Map((wr.data as Work[]).map(w=>[w.order_id,w]));
+ const issues=(ir.data as Issue[]);
+ const filtered=rows.filter(o=>!isZone||zoneStages.includes(work.get(o.id)?.stage??'new'));
+ const allowedIds=filtered.map(o=>o.id);
+ const items=allowedIds.length?await now.from('order_items').select('order_id,product_name_ar_snapshot,variant_name_ar_snapshot,quantity,configuration_snapshot').in('order_id',allowedIds):{data:[],error:null};
+ if(items.error)throw new Error('تعذر تحميل تفاصيل الطلب');
+ return {staff,rows:filtered,work,issues,area:ar.data?.name_ar??'جميع المناطق',stores:sr.data??[],items:items.data??[]};
+}
