@@ -54,7 +54,7 @@ begin
  -- Reference deduplication is additional to the existing global unique order_id.
  for i in select value from jsonb_array_elements(p_invoices) where nullif(value->>'order_id','') is null loop
   v_key:=p_date::text||':'||lower(regexp_replace(btrim(i->>'manual_store'),'\s+',' ','g'))||':'||lower(btrim(i->>'receipt_ref'));
-  select id into v_invoice from public.dp_invoices where trip_id=v_id and order_id is null and manual_store=btrim(i->>'manual_store') and amount=(i->>'amount')::numeric and zone_receipt_key is null order by id limit 1 for update;
+  select id into v_invoice from public.dp_invoices where trip_id=v_id and order_id is null and manual_store=btrim(i->>'manual_store') and amount=(i->>'amount')::numeric and zone_receipt_key is null and not exists(select 1 from jsonb_array_elements(coalesce(existing,'[]'::jsonb)) x where (x->>'id')::uuid=dp_invoices.id) order by id limit 1 for update;
   if v_invoice is null then raise exception 'manual_invoice_not_found';end if;
   update public.dp_invoices set zone_receipt_key=v_key where id=v_invoice;
  end loop;
