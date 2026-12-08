@@ -13,7 +13,7 @@ const cents=(v:string|number)=>Math.round((Number(v)||0)*100);
 const money=(v:number)=>(v/100).toFixed(2)+' ج';
 export default function AccountForm({candidates,partners,riders,selected,request,date,trip}:{candidates:Candidate[];partners:{id:string;name:string}[];riders:Rider[];selected?:string;request:string;date:string;trip?:Trip}){
  const initial=candidates.find(x=>x.id===selected);
- const [partner,setPartner]=useState(trip?.partner_id??partners[0]?.id??''),[phone,setPhone]=useState(trip?.rider.phone??initial?.phone??''),[name,setName]=useState(trip?.rider.name??initial?.name??'');
+ const [partner,setPartner]=useState(trip?.partner_id??partners[0]?.id??''),[phone,setPhone]=useState(trip?.rider.phone??initial?.phone??''),[name,setName]=useState(trip?.rider.name??riders.find(x=>x.partner_id===partners[0]?.id&&x.phone===initial?.phone)?.name??initial?.name??'');
  const [lines,setLines]=useState<Line[]>([initial?{...blank(1),kind:'linked',id:initial.id}:blank(1)]),[next,setNext]=useState(2);
  const [bus,setBus]=useState(String(trip?.bus_fee??0)),[delivery,setDelivery]=useState(String(trip?.delivery_fee??0)),[advance,setAdvance]=useState(String(trip?.rider_advance??0)),[pending,setPending]=useState(false),[error,setError]=useState('');
  const router=useRouter();
