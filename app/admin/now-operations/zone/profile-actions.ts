@@ -1,10 +1,11 @@
 'use server';
 import {redirect} from 'next/navigation';
 import {createClient} from '@/src/lib/supabase/server';
+import {validZoneEndpoint} from '@/src/lib/notifications/zone-push';
 import {staffContext,BASE} from '../data';
 export type ProfileResult={ok:boolean;message:string};
 export async function changeOwnPassword(_previous:ProfileResult,form:FormData):Promise<ProfileResult>{
- const {user,staff}=await staffContext();
+ const {user,staff,db}=await staffContext();
  if(staff.role!=='zone_operations_controller'||!user.email)return {ok:false,message:'لا يمكن تغيير كلمة المرور من هذا الحساب.'};
  const current=String(form.get('current')??''),next=String(form.get('next')??''),confirmation=String(form.get('confirmation')??'');
  if(!current||new TextEncoder().encode(current).length>1024)return {ok:false,message:'أدخل كلمة المرور الحالية.'};
@@ -16,10 +17,15 @@ export async function changeOwnPassword(_previous:ProfileResult,form:FormData):P
  if(error||data.user?.id!==user.id)return {ok:false,message:'كلمة المرور الحالية غير صحيحة أو تعذر التحقق منها.'};
  const {error:updateError}=await client.auth.updateUser({password:next});
  if(updateError)return {ok:false,message:'تعذر تغيير كلمة المرور. راجع شروط كلمة المرور وحاول مرة أخرى.'};
+ const endpoint=String(form.get('push_endpoint')??'');
+ if(validZoneEndpoint(endpoint))await db.schema('now').from('zone_push_subscriptions').delete().eq('user_id',user.id).eq('endpoint',endpoint);
  await client.auth.signOut({scope:'local'});
  redirect(BASE+'/login');
 }
 export async function logoutOwnAccount(_previous:ProfileResult,_form:FormData):Promise<ProfileResult>{
+ const {user,db}=await staffContext();
+ const endpoint=String(_form.get('push_endpoint')??'');
+ if(validZoneEndpoint(endpoint))await db.schema('now').from('zone_push_subscriptions').delete().eq('user_id',user.id).eq('endpoint',endpoint);
  const client=await createClient();
  const {error}=await client.auth.signOut({scope:'local'});
  if(error)return {ok:false,message:'تعذر تسجيل الخروج. حاول مرة أخرى.'};
