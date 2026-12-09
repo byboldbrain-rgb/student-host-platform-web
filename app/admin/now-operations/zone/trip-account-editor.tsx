@@ -1,16 +1,16 @@
 'use client';
-import {useState,useRef} from 'react';
+import {useState,useRef,useEffect} from 'react';
 import type {ReactNode} from 'react';
 import {Save} from 'lucide-react';
 import {TripFormHeading,RiderFields,InvoiceFields,InvoiceSection,TransportFields,AdvanceField,TripTotals,type InvoiceRowValue} from '@/app/admin/now/finance/delivery-partners/trip-form-ui';
 import type {Trip,Invoice,Order} from './trip-data';
 import s from '@/app/admin/now/finance/delivery-partners/staff-dashboard.module.css';
 export type KnownRider={id:string;partner_id:string;name:string;phone:string};
-type Props={trip?:Trip;live?:Trip;knownRiders:KnownRider[];available:Order[];partners:{id:string;name:string}[];initialIds?:string[];headingActions?:ReactNode;pending:boolean;run:(action:string,id:string,data:Record<string,unknown>)=>Promise<void>};
+type Props={trip?:Trip;live?:Trip;knownRiders:KnownRider[];available:Order[];partners:{id:string;name:string}[];initialIds?:string[];headingActions?:ReactNode;onDirty:(dirty:boolean)=>void;pending:boolean;run:(action:string,id:string,data:Record<string,unknown>)=>Promise<void>};
 type Row=InvoiceRowValue&{key:number;existing?:Invoice;bound?:boolean};
 const cents=(v:string)=>Math.round((Number(v)||0)*100);
 const blank=(key:number,kind='linked'):Row=>({key,kind,order:'',amount:'',search:'',manualStore:'',receiptRef:''});
-export default function TripAccountEditor({trip:t,live,knownRiders,available,partners,initialIds=[],headingActions,pending,run}:Props){
+export default function TripAccountEditor({trip:t,live,knownRiders,available,partners,initialIds=[],headingActions,onDirty,pending,run}:Props){
  const early=!t||['waiting','collecting'].includes(t.state),waiting=!t||t.state==='waiting',closed=!!t?.account?.closed;
  const [partner,setPartner]=useState(t?.partner_id??partners[0]?.id??'');
  const [name,setName]=useState(t?.pickup_name??''),[phone,setPhone]=useState(t?.pickup_phone??'');
@@ -18,6 +18,9 @@ export default function TripAccountEditor({trip:t,live,knownRiders,available,par
  const next=useRef(rows.length);
  const [bus,setBus]=useState(String(t?.account?.bus_fee??t?.account_draft?.bus??'')),[delivery,setDelivery]=useState(String(t?.account?.delivery_fee??t?.account_draft?.delivery??'')),[advance,setAdvance]=useState(String(t?.account?.rider_advance??t?.account_draft?.advance??0));
  const [validation,setValidation]=useState('');
+ const initial=useRef(JSON.stringify({name,phone,rows,bus,delivery,advance,partner}));
+ const dirty=initial.current!==JSON.stringify({name,phone,rows,bus,delivery,advance,partner});
+ useEffect(()=>{onDirty(dirty);return()=>onDirty(false)},[dirty,onDirty]);
  const changed=!!t&&(!live||live.state!==t.state||live.draft_revision!==t.draft_revision||live.account?.revision!==t.account?.revision||!!live.account?.closed!==closed);
  const riders=knownRiders.filter(r=>r.partner_id===partner);
  const allOrders=[...(t?.orders??[]),...(early?available:[])];
@@ -40,13 +43,13 @@ export default function TripAccountEditor({trip:t,live,knownRiders,available,par
  {!t&&partners.length>1&&<label className={s.label}>شركة التوصيل<select className={s.input} value={partner} onChange={e=>{setPartner(e.target.value);setName('');setPhone('')}}>{partners.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
  <RiderFields riders={riders} name={name} phone={phone} setName={setName} setPhone={v=>setPhone(v.replace(/\D/g,'').slice(0,11))} locked={!waiting} required={false}/>
  <InvoiceSection count={rows.length} canAdd={early&&rows.length<30} canManual={rows.length<30} onAdd={()=>add('linked')} onManual={()=>add('manual')}>
- {rows.map((r,i)=><InvoiceFields key={r.key} id={'zone-'+r.key} index={i} row={r} orders={allOrders.filter(o=>o.id===r.order||!rows.some(x=>x.order===o.id))} locked={!!r.bound||!early} manualLocked={!!r.existing?.id&&!r.order} reference required={false} onChange={p=>update(r.key,p)} onRemove={!r.bound&&!r.existing?.id&&rows.length>1?()=>setRows(x=>x.filter(y=>y.key!==r.key)):undefined}/>)}
+ {rows.map((r,i)=><InvoiceFields key={r.key} id={'zone-'+r.key} index={i} row={r} orders={allOrders.filter(o=>o.id===r.order||!rows.some(x=>x.order===o.id))} locked={!!r.bound||!!r.existing?.id||(!early&&r.kind==='linked')} manualLocked={!!r.existing?.id&&!r.order} reference required={false} onChange={p=>update(r.key,p)} onRemove={!r.bound&&!r.existing?.id&&rows.length>1?()=>setRows(x=>x.filter(y=>y.key!==r.key)):undefined}/>)}
  </InvoiceSection>
  <TransportFields bus={bus} delivery={delivery} setBus={setBus} setDelivery={setDelivery} required={false}/>
  <AdvanceField advance={advance} setAdvance={setAdvance} total={gross} required={false}/>
  </fieldset>
  <TripTotals restaurant={restaurant} bus={bus} delivery={delivery} advance={advance}/>
- {changed&&<p className={s.message} data-success={false}>تغيرت الرحلة أثناء التسجيل. أعد فتح الحساب لمراجعة البيانات قبل الحفظ.</p>}
+ {early&&<p className={s.hint}>يُحفظ الحساب كمسودة حتى اكتمال الاستلام؛ لا يؤثر على توصيل الطلبات.</p>}{changed&&<p className={s.message} data-success={false}>تغيرت الرحلة أثناء التسجيل. أعد فتح الحساب لمراجعة البيانات قبل الحفظ.</p>}
  {validation&&<p className={s.message} data-success={false} role="alert">{validation}</p>}
  <button type="submit" className={s.primary} disabled={pending||closed||changed}><Save size={18}/>{pending?'جارٍ تسجيل الرحلة…':'حفظ الرحلة'}</button>
  {!early&&!t?.account_saved&&<button type="button" className={s.secondary} disabled={pending||closed||changed} onClick={()=>void save(false)}>حفظ مؤقت وإكمال لاحقًا</button>}
