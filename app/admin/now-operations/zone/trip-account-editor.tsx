@@ -25,8 +25,8 @@ export default function TripAccountEditor({trip:t,live,knownRiders,available,ope
  const riders=knownRiders.filter(r=>r.partner_id===partner);
  const allOrders=[...(t?.orders??[]),...(early?available:[])];
  // Existing open-trip orders are navigation choices, never new invoice lines.
- const existingTrips=new Map(openTrips.filter(x=>x.id!==t?.id&&['waiting','collecting'].includes(x.state)&&!x.account_saved).flatMap(x=>x.orders.filter(o=>['confirmed','preparing'].includes(o.status)).map(o=>[o.id,x] as const)));
- const pickerOrders=[...allOrders,...(early?Array.from(existingTrips.entries()).flatMap(([id,trip])=>{const order=trip.orders.find(o=>o.id===id);return order?[{...order,store_name_ar_snapshot:order.store_name_ar_snapshot+' — '+(trip.pickup_name?'رحلة '+trip.pickup_name:'بانتظار مندوب')}]:[]}):[])];
+ const existingTrips=new Map(openTrips.filter(x=>x.id!==t?.id&&['waiting','collecting'].includes(x.state)&&!x.account_saved).flatMap(x=>x.orders.filter(o=>['confirmed','preparing','out_for_delivery'].includes(o.status)).map(o=>[o.id,x] as const)));
+ const pickerOrders=[...allOrders.map(o=>o.status==='out_for_delivery'&&!t?.orders.some(x=>x.id===o.id)?{...o,store_name_ar_snapshot:o.store_name_ar_snapshot+' — جاري التوصيل / بدون رحلة'}:o),...(early?Array.from(existingTrips.entries()).flatMap(([id,trip])=>{const order=trip.orders.find(o=>o.id===id);return order?[{...order,store_name_ar_snapshot:order.store_name_ar_snapshot+' — '+(trip.pickup_name?'رحلة '+trip.pickup_name:'بانتظار مندوب')}]:[]}):[])];
  const restaurant=rows.reduce((n,r)=>n+cents(r.amount),0),gross=restaurant+cents(bus)+cents(delivery),net=gross-cents(advance);
  const update=(key:number,p:Partial<InvoiceRowValue>)=>{if(p.order&&existingTrips.has(p.order)){onOpenTrip(existingTrips.get(p.order)!);return;}setRows(old=>old.map(r=>r.key===key?{...r,...p,...(p.order!==undefined&&p.order!==r.order?{amount:available.find(o=>o.id===p.order)?.pending_invoice??''}:{})}:r));};
  const add=(kind:string)=>{const key=next.current++;setRows(old=>[...old,blank(key,kind)])};
