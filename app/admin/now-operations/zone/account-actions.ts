@@ -18,3 +18,7 @@ export async function saveZoneTrip(f:FormData):Promise<{ok:boolean;message:strin
  return {ok:true,message:'تم تسجيل الحساب بنجاح'};
  }catch{return {ok:false,message:'راجع البيانات أو أعد تسجيل الدخول.'};}
 }
+
+export async function saveConfirmedInvoice(id:string,value:string):Promise<{ok:boolean;message:string}>{
+ try{const {staff,db,user}=await staffContext();if(staff.role!=='zone_operations_controller')return {ok:false,message:'غير مصرح'};const {error}=await db.schema('now').rpc('record_confirmed_invoice',{p_actor:user.id,p_order:uuid(id),p_amount:amount(value.trim())});if(error)return {ok:false,message:error.message==='order_already_accounted'||error.code==='23505'?'الفاتورة مسجلة بالفعل؛ حدّث الصفحة':error.message==='legacy_account_required'?'سجل الحساب مع المندوب من النموذج القديم':'تعذر حفظ الفاتورة؛ راجع حالة الطلب'};for(const p of [BASE+'/zone','/admin/now/delivery-partners'])revalidatePath(p);return {ok:true,message:'تم حفظ الفاتورة كمسودة'};}catch{return {ok:false,message:'راجع قيمة الفاتورة'};}
+}
