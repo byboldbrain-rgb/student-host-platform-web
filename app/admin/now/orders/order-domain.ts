@@ -188,12 +188,9 @@ export const NEXT_ORDER_ACTIONS: Partial<Record<OrderStatus, NextOrderAction>> =
   },
 };
 
-export type GroupIntakeQuote = {fingerprint:string;group_code:string;items:{id:string;code:string;store:string;status:string;payment_status:string;amount:number}[];active_total:number;cancelled_total:number;excluded_fees:number;due:number;collect:boolean;currency:string};
-
 export type OrderActionState = {
   outcome: 'idle' | 'success' | 'error';
   message: string;
-  review?: GroupIntakeQuote;
 };
 
 export function getNextOrderAction(status: OrderStatus) {
