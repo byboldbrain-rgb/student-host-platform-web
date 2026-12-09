@@ -19,7 +19,7 @@ export async function loadTrips(rider=false){
  const col='id,order_code,store_name_ar_snapshot,status,customer_name,customer_phone,address,landmark,notes,created_at,preparing_at';
  const [assigned,queue,ledger,invoice,days,item,issues]=await Promise.all([
  ids.length?now.from('orders').select(col).eq('service_area_id',areaId).in('id',ids):Promise.resolve({data:[],error:null}),
- rider?Promise.resolve({data:[],error:null}):now.from('orders').select(col).eq('service_area_id',areaId).eq('status','preparing').eq('payment_status','paid').order('created_at',{ascending:true}).limit(300),
+ rider?Promise.resolve({data:[],error:null}):now.from('orders').select(col).eq('service_area_id',areaId).in('status',['preparing','out_for_delivery']).eq('payment_status','paid').order('created_at',{ascending:true}).limit(300),
  !rider&&tids.length?db.from('dp_trips').select('id,revision,bus_fee,delivery_fee,rider_advance,partner_id,business_date').in('id',tids):Promise.resolve({data:[],error:null}),
  !rider&&tids.length?db.from('dp_invoices').select('id,trip_id,order_id,manual_store,amount').in('trip_id',tids).limit(9000):Promise.resolve({data:[],error:null}),
  !rider&&tids.length?db.from('dp_days').select('partner_id,business_date,closed_at').in('business_date',[...new Set((tr.data??[]).map(x=>x.business_date))]):Promise.resolve({data:[],error:null}),
@@ -32,15 +32,16 @@ export async function loadTrips(rider=false){
  const etaMap=new Map((assignedWork.data??[]).map(x=>[x.order_id,x.prep_eta]));
  const orderMap=new Map((assigned.data??[]).map(o=>[o.id,{...o,prep_eta:etaMap.get(o.id),items:(item.data??[]).filter(i=>i.order_id===o.id),issues:(issues.data??[]).filter(i=>i.order_id===o.id).map(i=>i.description)}]));
  const queueIds=(queue.data??[]).map(o=>o.id);
- const work=queueIds.length?await now.from('operations_work').select('order_id,stage,prep_eta').in('order_id',queueIds).in('stage',['restaurant_confirmed','accepted','dispatch_requested']):{data:[],error:null};
+ const work=queueIds.length?await now.from('operations_work').select('order_id,stage,prep_eta,pickup_name,pickup_phone,driver_phone,departed_at,local_rider_phone,batch_code').in('order_id',queueIds).in('stage',['restaurant_confirmed','accepted','dispatch_requested','out_for_delivery']):{data:[],error:null};
  if(work.error)throw Error('تعذر تحميل حالة الطلبات');
  const wm=new Map((work.data??[]).map(w=>[w.order_id,w]));
- const qids=(queue.data??[]).filter(o=>wm.has(o.id)).map(o=>o.id);
+ const eligible=(queue.data??[]).filter(o=>{const w=wm.get(o.id);return !!w&&(o.status==='out_for_delivery'?w.stage==='out_for_delivery'&&w.pickup_name==null&&w.pickup_phone==null&&w.driver_phone==null&&w.departed_at==null&&w.local_rider_phone==null&&w.batch_code==null:['restaurant_confirmed','accepted','dispatch_requested'].includes(w.stage));});
+ const qids=eligible.map(o=>o.id);
  const [linked,fleet,recorded,pendingInvoices]=await Promise.all([qids.length?now.from('operations_trip_orders').select('order_id').in('order_id',qids):Promise.resolve({data:[],error:null}),qids.length?db.from('fleet_order_ops').select('order_id,stage').in('order_id',qids):Promise.resolve({data:[],error:null}),qids.length?db.from('dp_invoices').select('order_id').in('order_id',qids):Promise.resolve({data:[],error:null}),qids.length?now.from('pending_order_invoices').select('order_id,amount').in('order_id',qids):Promise.resolve({data:[],error:null})]);
  if(linked.error||fleet.error||recorded.error||pendingInvoices.error)throw Error('تعذر مراجعة الطلبات');
  const excluded=new Set([...(linked.data??[]).map(x=>x.order_id),...(fleet.data??[]).filter(x=>x.stage!=='new').map(x=>x.order_id),...(recorded.data??[]).map(x=>x.order_id)]);
  const pendingMap=new Map((pendingInvoices.data??[]).map(x=>[x.order_id,String(x.amount)]));
- const available=(queue.data??[]).filter(o=>wm.has(o.id)&&!excluded.has(o.id)).map(o=>({...o,prep_eta:wm.get(o.id)?.prep_eta,pending_invoice:pendingMap.get(o.id)}));
+ const available=eligible.filter(o=>!excluded.has(o.id)).map(o=>({...o,prep_eta:wm.get(o.id)?.prep_eta,pending_invoice:pendingMap.get(o.id)}));
  const trips:Trip[]=(tr.data??[]).map(t=>{const l=(ledger.data??[]).find(x=>x.id===t.id);return {...t,draft_revision:rider?undefined:t.draft_revision,account_draft:rider?undefined:t.account_draft,orders:(links.data??[]).filter(x=>x.trip_id===t.id).flatMap(x=>{const o=orderMap.get(x.order_id);return o?[o]:[]}),account:l?{revision:l.revision,bus_fee:l.bus_fee,delivery_fee:l.delivery_fee,rider_advance:l.rider_advance,closed:!!(days.data??[]).find(x=>x.partner_id===l.partner_id&&x.business_date===l.business_date)?.closed_at,invoices:(invoice.data??[]).filter(x=>x.trip_id===t.id).map(i=>({...i,amount:String(i.amount)}))}:undefined}});
  const reconciled=trips.map(t=>['handoff','received'].includes(t.state)&&t.orders.length>0&&t.orders.length===(links.data??[]).filter(x=>x.trip_id===t.id).length&&t.orders.every(o=>['delivered','cancelled'].includes(o.status))?{...t,state:'completed'}:t);
  return {trips:rider?reconciled.filter(t=>t.state!=='completed'):reconciled,available,area:area.data.name_ar,staff:staff.display_name,partners:partners.data??[],local:local.data??[],knownRiders:knownRiders.data??[]};
