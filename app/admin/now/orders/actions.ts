@@ -14,7 +14,6 @@ import {
   getNextOrderAction,
   getOrderStatusLabel,
   type OrderActionState,
-  type GroupIntakeQuote,
 } from './order-domain';
 
 function value(formData: FormData, key: string) {
@@ -73,18 +72,8 @@ export async function transitionOrderAction(
 
   if (mode === 'confirm_intake' || mode === 'review_intake') {
     if (access.platform_role !== 'super_admin') return errorState('ليس لديك صلاحية الإقرار بالدفع من هذه الواجهة.');
-    const db=createAdminClient().schema('now');
-    if(mode==='review_intake'){
-      const {data,error}=await db.rpc('operations_group_intake_quote',{p_actor:access.user_id,p_order:orderId});
-      if(error)return errorState(rpcErrorMessage(error));
-      if(data)return {outcome:'idle',message:'',review:data as GroupIntakeQuote};
-    }
-    const fingerprint=value(formData,'group_fingerprint');
-    const received=value(formData,'actual_received');
-    if(fingerprint&&!/^\d{1,10}(\.\d{1,2})?$/.test(received))return errorState('أدخل المبلغ المستلم فعليًا.');
-    const { error } = await db.rpc('operations_confirm_intake_reviewed', {
+    const { error } = await createAdminClient().schema('now').rpc('operations_confirm_intake_one_click', {
       p_actor: access.user_id, p_order: orderId, p_expected_status: presentedStatus,
-      p_fingerprint: fingerprint||null,p_received:fingerprint?Number(received):null,p_excluded_ack:value(formData,'excluded_ack')==='yes',
     });
     if (error) return errorState(rpcErrorMessage(error));
     revalidatePath('/admin/now'); revalidatePath('/admin/now/orders');
