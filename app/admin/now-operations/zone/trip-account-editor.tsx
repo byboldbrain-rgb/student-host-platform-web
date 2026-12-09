@@ -6,11 +6,11 @@ import {TripFormHeading,RiderFields,InvoiceFields,InvoiceSection,TransportFields
 import type {Trip,Invoice,Order} from './trip-data';
 import s from '@/app/admin/now/finance/delivery-partners/staff-dashboard.module.css';
 export type KnownRider={id:string;partner_id:string;name:string;phone:string};
-type Props={trip?:Trip;live?:Trip;knownRiders:KnownRider[];available:Order[];partners:{id:string;name:string}[];initialIds?:string[];headingActions?:ReactNode;onDirty:(dirty:boolean)=>void;pending:boolean;run:(action:string,id:string,data:Record<string,unknown>)=>Promise<void>};
+type Props={trip?:Trip;live?:Trip;knownRiders:KnownRider[];available:Order[];openTrips:Trip[];onOpenTrip:(trip:Trip)=>void;partners:{id:string;name:string}[];initialIds?:string[];headingActions?:ReactNode;onDirty:(dirty:boolean)=>void;pending:boolean;run:(action:string,id:string,data:Record<string,unknown>)=>Promise<void>};
 type Row=InvoiceRowValue&{key:number;existing?:Invoice;bound?:boolean};
 const cents=(v:string)=>Math.round((Number(v)||0)*100);
 const blank=(key:number,kind='linked'):Row=>({key,kind,order:'',amount:'',search:'',manualStore:'',receiptRef:''});
-export default function TripAccountEditor({trip:t,live,knownRiders,available,partners,initialIds=[],headingActions,onDirty,pending,run}:Props){
+export default function TripAccountEditor({trip:t,live,knownRiders,available,openTrips,onOpenTrip,partners,initialIds=[],headingActions,onDirty,pending,run}:Props){
  const early=!t||['waiting','collecting'].includes(t.state),waiting=!t||t.state==='waiting',closed=!!t?.account?.closed;
  const [partner,setPartner]=useState(t?.partner_id??partners[0]?.id??'');
  const [name,setName]=useState(t?.pickup_name??''),[phone,setPhone]=useState(t?.pickup_phone??'');
@@ -24,8 +24,11 @@ export default function TripAccountEditor({trip:t,live,knownRiders,available,par
  const changed=!!t&&(!live||live.state!==t.state||live.draft_revision!==t.draft_revision||live.account?.revision!==t.account?.revision||!!live.account?.closed!==closed);
  const riders=knownRiders.filter(r=>r.partner_id===partner);
  const allOrders=[...(t?.orders??[]),...(early?available:[])];
+ // Existing open-trip orders are navigation choices, never new invoice lines.
+ const existingTrips=new Map(openTrips.filter(x=>x.id!==t?.id&&['waiting','collecting'].includes(x.state)&&!x.account_saved).flatMap(x=>x.orders.filter(o=>['confirmed','preparing'].includes(o.status)).map(o=>[o.id,x] as const)));
+ const pickerOrders=[...allOrders,...(early?Array.from(existingTrips.entries()).flatMap(([id,trip])=>{const order=trip.orders.find(o=>o.id===id);return order?[{...order,store_name_ar_snapshot:order.store_name_ar_snapshot+' — '+(trip.pickup_name?'رحلة '+trip.pickup_name:'بانتظار مندوب')}]:[]}):[])];
  const restaurant=rows.reduce((n,r)=>n+cents(r.amount),0),gross=restaurant+cents(bus)+cents(delivery),net=gross-cents(advance);
- const update=(key:number,p:Partial<InvoiceRowValue>)=>setRows(old=>old.map(r=>r.key===key?{...r,...p,...(p.order!==undefined&&p.order!==r.order?{amount:available.find(o=>o.id===p.order)?.pending_invoice??''}:{})}:r));
+ const update=(key:number,p:Partial<InvoiceRowValue>)=>{if(p.order&&existingTrips.has(p.order)){onOpenTrip(existingTrips.get(p.order)!);return;}setRows(old=>old.map(r=>r.key===key?{...r,...p,...(p.order!==undefined&&p.order!==r.order?{amount:available.find(o=>o.id===p.order)?.pending_invoice??''}:{})}:r));};
  const add=(kind:string)=>{const key=next.current++;setRows(old=>[...old,blank(key,kind)])};
  const save=async(final:boolean)=>{setValidation('');if(changed||closed||pending)return;
  if(waiting&&(name.trim()||phone.trim())&&(name.trim().length<2||!/^01[0-9]{9}$/.test(phone.trim()))){setValidation('اكتب اسم المندوب ورقم هاتفه معًا، أو اتركهما فارغين.');return;}
@@ -43,7 +46,7 @@ export default function TripAccountEditor({trip:t,live,knownRiders,available,par
  {!t&&partners.length>1&&<label className={s.label}>شركة التوصيل<select className={s.input} value={partner} onChange={e=>{setPartner(e.target.value);setName('');setPhone('')}}>{partners.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
  <RiderFields riders={riders} name={name} phone={phone} setName={setName} setPhone={v=>setPhone(v.replace(/\D/g,'').slice(0,11))} locked={!waiting} required={false}/>
  <InvoiceSection count={rows.length} canAdd={early&&rows.length<30} canManual={rows.length<30} onAdd={()=>add('linked')} onManual={()=>add('manual')}>
- {rows.map((r,i)=><InvoiceFields key={r.key} id={'zone-'+r.key} index={i} row={r} orders={allOrders.filter(o=>o.id===r.order||!rows.some(x=>x.order===o.id))} locked={!!r.bound||!!r.existing?.id||(!early&&r.kind==='linked')} manualLocked={!!r.existing?.id&&!r.order} reference required={false} onChange={p=>update(r.key,p)} onRemove={!r.bound&&!r.existing?.id&&rows.length>1?()=>setRows(x=>x.filter(y=>y.key!==r.key)):undefined}/>)}
+ {rows.map((r,i)=><InvoiceFields key={r.key} id={'zone-'+r.key} index={i} row={r} orders={pickerOrders.filter(o=>o.id===r.order||!rows.some(x=>x.order===o.id))} locked={!!r.bound||!!r.existing?.id||(!early&&r.kind==='linked')} manualLocked={!!r.existing?.id&&!r.order} reference required={false} onChange={p=>update(r.key,p)} onRemove={!r.bound&&!r.existing?.id&&rows.length>1?()=>setRows(x=>x.filter(y=>y.key!==r.key)):undefined}/>)}
  </InvoiceSection>
  <TransportFields bus={bus} delivery={delivery} setBus={setBus} setDelivery={setDelivery} required={false}/>
  <AdvanceField advance={advance} setAdvance={setAdvance} total={gross} required={false}/>
