@@ -6,11 +6,11 @@ import {TripFormHeading,RiderFields,InvoiceFields,InvoiceSection,TransportFields
 import type {Trip,Invoice,Order} from './trip-data';
 import s from '@/app/admin/now/finance/delivery-partners/staff-dashboard.module.css';
 export type KnownRider={id:string;partner_id:string;name:string;phone:string};
-type Props={trip?:Trip;live?:Trip;knownRiders:KnownRider[];available:Order[];openTrips:Trip[];onOpenTrip:(trip:Trip)=>void;partners:{id:string;name:string}[];initialIds?:string[];headingActions?:ReactNode;onDirty:(dirty:boolean)=>void;pending:boolean;run:(action:string,id:string,data:Record<string,unknown>)=>Promise<void>};
+type Props={trip?:Trip;live?:Trip;knownRiders:KnownRider[];available:Order[];openTrips:Trip[];allTrips:Trip[];onOpenTrip:(trip:Trip)=>void;partners:{id:string;name:string}[];initialIds?:string[];headingActions?:ReactNode;onDirty:(dirty:boolean)=>void;pending:boolean;run:(action:string,id:string,data:Record<string,unknown>)=>Promise<void>};
 type Row=InvoiceRowValue&{key:number;existing?:Invoice;bound?:boolean};
 const cents=(v:string)=>Math.round((Number(v)||0)*100);
 const blank=(key:number,kind='linked'):Row=>({key,kind,order:'',amount:'',search:'',manualStore:'',receiptRef:''});
-export default function TripAccountEditor({trip:t,live,knownRiders,available,openTrips,onOpenTrip,partners,initialIds=[],headingActions,onDirty,pending,run}:Props){
+export default function TripAccountEditor({trip:t,live,knownRiders,available,openTrips,allTrips,onOpenTrip,partners,initialIds=[],headingActions,onDirty,pending,run}:Props){
  const current=live??t;
  const early=!current||['waiting','collecting'].includes(current.state),closed=!!current?.account?.closed;
  const partner=t?.partner_id??'';
@@ -22,14 +22,15 @@ export default function TripAccountEditor({trip:t,live,knownRiders,available,ope
  const initial=useRef(JSON.stringify({rows,bus,delivery,advance}));
  const dirty=initial.current!==JSON.stringify({rows,bus,delivery,advance});
  useEffect(()=>{onDirty(dirty);return()=>onDirty(false)},[dirty,onDirty]);
- const changed=!!t&&(!live||live.draft_revision!==t.draft_revision||live.account?.revision!==t.account?.revision||!!live.account?.closed!==closed);
+ const changed=!!t&&(!live||live.draft_revision!==t.draft_revision||live.account?.revision!==t.account?.revision||!!live.account?.closed!==!!t.account?.closed);
  const riders=knownRiders.filter(r=>r.partner_id===partner);
- const allOrders=t?t.orders:available;
+ const retained=allTrips.filter(x=>!x.account_saved&&['waiting','collecting','handoff','received'].includes(x.state)).flatMap(x=>x.orders.filter(o=>rows.some(r=>r.order===o.id)&&['confirmed','preparing','out_for_delivery'].includes(o.status)));
+ const allOrders=t?t.orders:[...available,...retained.filter(o=>!available.some(a=>a.id===o.id))];
  // Existing open-trip orders are navigation choices, never new invoice lines.
  const existingTrips=new Map((t?[]:openTrips).filter(x=>x.id!==t?.id&&['waiting','collecting'].includes(x.state)&&!x.account_saved).flatMap(x=>x.orders.filter(o=>['confirmed','preparing','out_for_delivery'].includes(o.status)).map(o=>[o.id,x] as const)));
- const pickerOrders=[...allOrders.map(o=>o.status==='out_for_delivery'&&!t?.orders.some(x=>x.id===o.id)?{...o,store_name_ar_snapshot:o.store_name_ar_snapshot+' — جاري التوصيل / بدون رحلة'}:o),...(early?Array.from(existingTrips.entries()).flatMap(([id,trip])=>{const order=trip.orders.find(o=>o.id===id);return order?[{...order,store_name_ar_snapshot:order.store_name_ar_snapshot+' — '+(trip.pickup_name?'رحلة '+trip.pickup_name:'بانتظار مندوب')}]:[]}):[])];
+ const pickerOrders=[...allOrders.map(o=>o.status==='out_for_delivery'&&available.some(x=>x.id===o.id)?{...o,store_name_ar_snapshot:o.store_name_ar_snapshot+' — جاري التوصيل / بدون رحلة'}:o),...(early?Array.from(existingTrips.entries()).flatMap(([id,trip])=>{const order=trip.orders.find(o=>o.id===id);return order&&!allOrders.some(o=>o.id===id)?[{...order,store_name_ar_snapshot:order.store_name_ar_snapshot+' — '+(trip.pickup_name?'رحلة '+trip.pickup_name:'بانتظار مندوب')}]:[]}):[])];
  const restaurant=rows.reduce((n,r)=>n+cents(r.amount),0),gross=restaurant+cents(bus)+cents(delivery),net=gross-cents(advance);
- const update=(key:number,p:Partial<InvoiceRowValue>)=>{if(p.order&&existingTrips.has(p.order)){onOpenTrip(existingTrips.get(p.order)!);return;}setRows(old=>old.map(r=>r.key===key?{...r,...p,...(p.order!==undefined&&p.order!==r.order?{amount:available.find(o=>o.id===p.order)?.pending_invoice??''}:{})}:r));};
+ const update=(key:number,p:Partial<InvoiceRowValue>)=>{if(p.order&&p.order!==rows.find(r=>r.key===key)?.order&&existingTrips.has(p.order)){onOpenTrip(existingTrips.get(p.order)!);return;}setRows(old=>old.map(r=>r.key===key?{...r,...p,...(p.order!==undefined&&p.order!==r.order?{amount:available.find(o=>o.id===p.order)?.pending_invoice??''}:{})}:r));};
  const add=(kind:string)=>{const key=next.current++;setRows(old=>[...old,blank(key,kind)])};
  const save=async(final:boolean)=>{setValidation('');if(changed||closed||pending)return;
  
@@ -38,7 +39,7 @@ export default function TripAccountEditor({trip:t,live,knownRiders,available,ope
  if(rows.some(r=>r.kind==='linked'&&!r.order)||!rows.some(r=>r.kind==='linked')){setValidation('اختر أوردرًا واحدًا على الأقل.');return;}
  const selected=rows.filter(r=>r.kind==='linked').map(r=>r.order);
  if(new Set(selected).size!==selected.length||selected.some(id=>!allOrders.some(o=>o.id===id))){setValidation('راجع الطلبات؛ قد يكون أحدها مسندًا بالفعل.');return;}
- if(rows.some(r=>r.kind==='manual'&&!r.existing?.id&&(!r.manualStore.trim()||!r.receiptRef?.trim()))){setValidation('أدخل اسم المطعم ومرجع الفاتورة اليدوية.');return;}
+ if(t&&rows.some(r=>r.kind==='manual'&&!r.existing?.id&&(!r.manualStore.trim()||!r.receiptRef?.trim()))){setValidation('أدخل اسم المطعم ومرجع الفاتورة اليدوية.');return;}
  if(final&&(rows.some(r=>r.amount==='')||[bus,delivery,advance].some(v=>v==='')||net<0)){setValidation('استكمل جميع المبالغ قبل اعتماد الحساب.');return;}
  const invoices=rows.map(r=>({...(r.existing?.id?{id:r.existing.id}:{}),...(r.kind==='linked'?{order_id:r.order}:{manual_store:r.manualStore,receipt_ref:r.receiptRef}),amount:r.amount}));
  if(!t){if(rows.some(r=>r.kind!=='linked'||r.amount==='')){setValidation('سجل قيمة كل فاتورة قبل الحفظ. المصروفات والفواتير اليدوية تُضاف بعد إنشاء الرحلة.');return;}await run('pending_invoices',selected[0],{invoices});return;}
