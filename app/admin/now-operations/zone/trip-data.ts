@@ -41,5 +41,6 @@ export async function loadTrips(rider=false){
  const excluded=new Set([...(linked.data??[]).map(x=>x.order_id),...(fleet.data??[]).filter(x=>x.stage!=='new').map(x=>x.order_id),...(recorded.data??[]).map(x=>x.order_id)]);
  const available=(queue.data??[]).filter(o=>wm.has(o.id)&&!excluded.has(o.id)).map(o=>({...o,prep_eta:wm.get(o.id)?.prep_eta}));
  const trips:Trip[]=(tr.data??[]).map(t=>{const l=(ledger.data??[]).find(x=>x.id===t.id);return {...t,account_draft:rider?undefined:t.account_draft,orders:(links.data??[]).filter(x=>x.trip_id===t.id).flatMap(x=>{const o=orderMap.get(x.order_id);return o?[o]:[]}),account:l?{revision:l.revision,bus_fee:l.bus_fee,delivery_fee:l.delivery_fee,rider_advance:l.rider_advance,closed:!!(days.data??[]).find(x=>x.partner_id===l.partner_id&&x.business_date===l.business_date)?.closed_at,invoices:(invoice.data??[]).filter(x=>x.trip_id===t.id).map(i=>({...i,amount:String(i.amount)}))}:undefined}});
- return {trips,available,area:area.data.name_ar,staff:staff.display_name,partners:partners.data??[],local:local.data??[]};
+ const reconciled=trips.map(t=>['handoff','received'].includes(t.state)&&t.orders.length>0&&t.orders.length===(links.data??[]).filter(x=>x.trip_id===t.id).length&&t.orders.every(o=>['delivered','cancelled'].includes(o.status))?{...t,state:'completed'}:t);
+ return {trips:rider?reconciled.filter(t=>t.state!=='completed'):reconciled,available,area:area.data.name_ar,staff:staff.display_name,partners:partners.data??[],local:local.data??[]};
 }
