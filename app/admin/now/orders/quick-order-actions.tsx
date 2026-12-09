@@ -78,7 +78,7 @@ function HiddenOrderFields({
 }: {
   orderId: string;
   status: OrderStatus;
-  mode: 'next' | 'cancel' | 'confirm_intake';
+  mode: 'next' | 'cancel' | 'confirm_intake' | 'review_intake';
 }) {
   return (
     <>
@@ -158,8 +158,8 @@ export default function QuickOrderActions({
     <div className={variant === 'detail' ? 'space-y-3' : 'min-w-0'}>
       <div className={variant === 'detail' ? 'space-y-2' : 'flex flex-wrap items-center gap-2'}>
         {intake ? (
-          <form action={nextAction} onSubmit={e=>{if(!window.confirm('بتأكيد الطلب تقرّ باستلام المبلغ فعليًا وتأكيد العميل وقبول المطعم. سيتم تحويل الطلب لمسؤول المنطقة. هل تؤكد؟'))e.preventDefault();}}>
-            <HiddenOrderFields orderId={orderId} status={status} mode="confirm_intake" />
+          <form action={nextAction} onSubmit={e=>{if(!window.confirm('هل تأكدت من استلام الدفع وقبول المطعم لهذا الطلب؟ في الطلبات المجمعة ستظهر مراجعة المبلغ قبل التسجيل.'))e.preventDefault();}}>
+            <HiddenOrderFields orderId={orderId} status={status} mode="review_intake" />
             <NextSubmitButton label="تأكيد الطلب والدفع والمطعم" pendingLabel="جاري التأكيد…" variant={variant}/>
           </form>
         ) : operation ? (
@@ -201,6 +201,19 @@ export default function QuickOrderActions({
         ) : null}
       </div>
 
+      {nextState.review&&intake&&<form action={nextAction} className="mt-3 space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-800">
+        <HiddenOrderFields orderId={orderId} status={status} mode="confirm_intake"/>
+        <input type="hidden" name="group_fingerprint" value={nextState.review.fingerprint}/>
+        <p className="font-bold">مراجعة دفع المجموعة {nextState.review.group_code}</p>
+        {nextState.review.items.map(x=><div key={x.id} className="flex justify-between gap-2 border-b border-slate-200 pb-1"><span>{x.store} · {x.status==='cancelled'?'ملغي':x.payment_status==='paid'?'مدفوع':'غير مدفوع'}</span><b>{Number(x.amount).toFixed(2)} {nextState.review!.currency}</b></div>)}
+        <div>إجمالي الطلبات غير الملغاة: <b>{Number(nextState.review.active_total).toFixed(2)}</b></div>
+        {Number(nextState.review.cancelled_total)>0&&<p>الطلبات الملغاة مستبعدة: {Number(nextState.review.cancelled_total).toFixed(2)} {nextState.review.currency}</p>}
+        {nextState.review.collect&&Number(nextState.review.excluded_fees)>0&&<label className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-2"><input type="checkbox" required name="excluded_ack" value="yes"/><span>أؤكد عدم تحصيل رسوم الطلب الملغى ({Number(nextState.review.excluded_fees).toFixed(2)} {nextState.review.currency}). لو تم تحصيلها بالفعل راجع الحسابات قبل التأكيد.</span></label>}
+        <p className="font-bold text-base">المبلغ المطلوب الآن: {Number(nextState.review.due).toFixed(2)} {nextState.review.currency}</p>
+        {nextState.review.collect?<label className="block font-semibold">المبلغ المستلم فعليًا<input key={nextState.review.fingerprint} name="actual_received" required type="number" min="0" step=".01" className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2" placeholder="أدخل المبلغ الفعلي"/></label>:<><input type="hidden" name="actual_received" value="0"/><p>دفع هذا الطلب مسجل بالفعل؛ لن يتم تسجيل دفعة جديدة.</p></>}
+        <p>تسجيل الدفع لا يعني قبول جميع المطاعم؛ سيتم تحويل هذا الطلب فقط للمنطقة بعد تأكيد قبول مطعمه.</p>
+        <NextSubmitButton label="تأكيد الدفع وقبول هذا المطعم" pendingLabel="جاري التأكيد…" variant={variant}/>
+      </form>}
       {feedback.outcome !== 'idle' ? (
         <p
           ref={feedbackRef}
