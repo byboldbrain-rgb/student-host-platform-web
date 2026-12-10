@@ -11,7 +11,7 @@ export async function loadTrips(rider=false){
  if(staff.role!==(rider?'zone_delivery_rider':'zone_operations_controller'))redirect(BASE);
  const now=db.schema('now'),areaId=staff.service_area_id!;
  let tq=now.from('operations_trips').select('id,business_date,state,partner_id,pickup_name,pickup_phone,driver_phone,local_rider_id,created_at,stage_started_at,account_saved,account_draft,draft_revision,account_missing_costs').eq('service_area_id',areaId).neq('state','cancelled').order('created_at',{ascending:false});
- if(rider)tq=tq.eq('local_rider_id',user.id).in('state',['handoff','received']);else tq=tq.or('state.in.(waiting,collecting,handoff,received),account_saved.eq.false,created_at.gte.'+new Date(Date.now()-7*86400000).toISOString());
+ if(rider)tq=tq.eq('local_rider_id',user.id).or('state.in.(handoff,received),and(state.eq.completed,updated_at.gte.'+new Date(Date.now()-86400000).toISOString()+')');else tq=tq.or('state.in.(waiting,collecting,handoff,received),account_saved.eq.false,created_at.gte.'+new Date(Date.now()-7*86400000).toISOString());
  const [tr,area,partners,local,knownRiders]=await Promise.all([tq.limit(300),now.from('service_areas').select('name_ar').eq('id',areaId).single(),rider?Promise.resolve({data:[],error:null}):db.from('dp_partners').select('id,name').order('name'),rider?Promise.resolve({data:[],error:null}):now.from('operations_staff').select('user_id,display_name').eq('role','zone_delivery_rider').eq('service_area_id',areaId).eq('is_active',true).is('archived_at',null),rider?Promise.resolve({data:[],error:null}):db.from('dp_riders').select('id,partner_id,name,phone').order('name').limit(500)]);
  if(tr.error||area.error||partners.error||local.error||knownRiders.error)throw Error('تعذر تحميل الرحلات');
  const tids=(tr.data??[]).map(t=>t.id);
@@ -49,6 +49,10 @@ export async function loadTrips(rider=false){
  const orderMap=new Map((assigned.data??[]).map(o=>[o.id,{...o,prep_eta:etaMap.get(o.id),agent_note:rider?undefined:agentNoteMap.get(o.id),items:byOrder.get(o.id)??[],issues:(issues.data??[]).filter(i=>i.order_id===o.id).map(i=>i.description)}]));
  const available=availableOrders.map(o=>({...o,prep_eta:wm.get(o.id)?.prep_eta,agent_note:wm.get(o.id)?.agent_note,pending_invoice:pendingMap.get(o.id),items:byOrder.get(o.id)??[]}));
  const trips:Trip[]=(tr.data??[]).map(t=>{const l=(ledger.data??[]).find(x=>x.id===t.id);return {...t,draft_revision:rider?undefined:t.draft_revision,account_draft:rider?undefined:t.account_draft,orders:(links.data??[]).filter(x=>x.trip_id===t.id).flatMap(x=>{const o=orderMap.get(x.order_id);return o?[o]:[]}),account:l?{revision:l.revision,bus_fee:l.bus_fee,delivery_fee:l.delivery_fee,rider_advance:l.rider_advance,closed:!!(days.data??[]).find(x=>x.partner_id===l.partner_id&&x.business_date===l.business_date)?.closed_at,invoices:(invoice.data??[]).filter(x=>x.trip_id===t.id).map(i=>({...i,amount:String(i.amount)}))}:undefined}});
+ const cutoff=new Date(Date.now()-86400000).toISOString();
+ const cancelQuery=now.from('orders').select('id,order_code,store_name_ar_snapshot,cancelled_at,cancellation_reason').eq('service_area_id',areaId).eq('status','cancelled').gte('cancelled_at',cutoff).order('cancelled_at',{ascending:false}).limit(100);
+ const cancelled=rider?(ids.length?await cancelQuery.in('id',ids):{data:[],error:null}):await cancelQuery;
+ if(cancelled.error)throw Error('تعذر تحميل تنبيهات الإلغاء');
  const reconciled=trips.map(t=>['handoff','received'].includes(t.state)&&t.orders.length>0&&t.orders.length===(links.data??[]).filter(x=>x.trip_id===t.id).length&&t.orders.every(o=>['delivered','cancelled'].includes(o.status))?{...t,state:'completed'}:t);
- return {trips:rider?reconciled.filter(t=>t.state!=='completed'):reconciled,available,area:area.data.name_ar,staff:staff.display_name,partners:partners.data??[],local:local.data??[],knownRiders:knownRiders.data??[]};
+ return {trips:rider?reconciled.filter(t=>t.state!=='completed'):reconciled,cancelled:cancelled.data??[],available,area:area.data.name_ar,staff:staff.display_name,partners:partners.data??[],local:local.data??[],knownRiders:knownRiders.data??[]};
 }
