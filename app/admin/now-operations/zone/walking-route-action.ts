@@ -6,37 +6,24 @@ const API='https://api.heigit.org/openrouteservice/v2';
 const cache=new Map<string,{until:number;plan:Promise<WalkingPlan>}>();
 const recent=new Map<string,number>();
 async function request(path:string,body:object,key:string){
- const response=await fetch(API+path,{method:'POST',headers:{Authorization:key,'Content-Type':'application/json',Accept:'application/json, application/geo+json'},body:JSON.stringify(body),cache:'no-store',signal:AbortSignal.timeout(12000)});
+ const response=await fetch(API+path,{method:'POST',headers:{Authorization:key,'Content-Type':'application/json',Accept:'application/json, application/geo+json'},body:JSON.stringify(body),cache:'no-store',signal:AbortSignal.timeout(5000)});
  if(!response.ok){let code:unknown;try{code=(await response.json())?.error?.code}catch{}console.warn('[walking-route] provider response',path,response.status,typeof code==='number'?code:'unknown');throw Error('routing_unavailable');}
  return response.json();
 }
+// The rider uses the phone's navigation app. Only return the delivery order,
+// not street geometry, turn instructions, or a second directions request.
 async function calculate(stops:{id:string;point:Coord}[],origin:Coord):Promise<WalkingPlan>{
- const points=[origin,...stops.map(s=>s.point)], fallback=()=>orderStops(points.map(a=>points.map(b=>distance(a,b))));
- const approximate=(indices:number[],warning:string):WalkingPlan=>({ids:indices.map(i=>stops[i-1].id),origin,line:[],distanceM:null,durationS:null,legs:[],source:'approximate',warning});
+ const points=[origin,...stops.map(s=>s.point)];
+ const plan=(indices:number[],source:WalkingPlan['source']):WalkingPlan=>({ids:indices.map(i=>stops[i-1].id),origin,line:[],distanceM:null,durationS:null,legs:[],source});
+ const fallback=()=>plan(orderStops(points.map(a=>points.map(b=>distance(a,b)))),'approximate');
+ if(stops.length===1)return plan([1],'walking');
  const key=process.env.OPENROUTESERVICE_API_KEY;
- if(!key)return approximate(fallback(),'خدمة المسارات غير مهيأة؛ الترتيب حسب المسافة المباشرة فقط');
- let indices:number[];
+ if(!key)return fallback();
  try{
-  if(stops.length===1)indices=[1];
-  else {const matrix=await request('/matrix/foot-walking',{locations:points,metrics:['duration']},key);if(!Array.isArray(matrix.durations)||matrix.durations.length!==points.length)throw Error('invalid_matrix');indices=orderStops(matrix.durations);}
- }catch{return approximate(fallback(),'تعذر حساب مسار المشي؛ الترتيب حسب المسافة المباشرة فقط');}
- try{
-  const ordered=[origin,...indices.map(i=>points[i])];
-  // All orders at the same exact coordinate require no API call for zero-length legs.
-  if(ordered.every(p=>distance(origin,p)<.01))return {ids:indices.map(i=>stops[i-1].id),origin,line:[],distanceM:0,durationS:0,legs:indices.map(i=>({id:stops[i-1].id,distanceM:0,durationS:0})),source:'walking'};
-  // Deduplicate adjacent equal coordinates for ORS, retain every customer in the plan.
-  const unique:Coord[]=[origin],segmentFor:number[]=[];
-  for(const p of ordered.slice(1)){if(distance(unique[unique.length-1],p)<.01)segmentFor.push(-1);else{segmentFor.push(unique.length-1);unique.push(p);}}
-  const data=await request('/directions/foot-walking/geojson',{coordinates:unique,instructions:true,geometry:true},key);
-  const feature=data.features?.[0],summary=feature?.properties?.summary;
-  const rawSegments=feature?.properties?.segments;
-  const segments=Array.isArray(rawSegments)&&rawSegments.length===unique.length-1?rawSegments:unique.length===2&&Number.isFinite(summary?.distance)&&Number.isFinite(summary?.duration)?[summary]:null;
-  const line=feature?.geometry?.coordinates;
-  if(!Array.isArray(line)||line.length<2||!line.every(validCoord)||!Number.isFinite(summary?.distance)||!Number.isFinite(summary?.duration)||!Array.isArray(segments)||segments.length!==unique.length-1||segments.some((s:{distance:number;duration:number})=>!Number.isFinite(s.distance)||!Number.isFinite(s.duration)))throw Error('invalid_route');
-  const waypoints=feature?.properties?.way_points;
-  const legLine=(segment:number):Coord[]|undefined=>{if(segment<0)return [];if(unique.length===2)return line;const a=waypoints?.[segment],b=waypoints?.[segment+1];return Number.isInteger(a)&&Number.isInteger(b)&&a>=0&&b>=a&&b<line.length?line.slice(a,b+1):undefined;};
-  return {ids:indices.map(i=>stops[i-1].id),origin,line,distanceM:summary.distance,durationS:summary.duration,legs:indices.map((i,k)=>({id:stops[i-1].id,distanceM:segmentFor[k]<0?0:segments[segmentFor[k]].distance,durationS:segmentFor[k]<0?0:segments[segmentFor[k]].duration,line:legLine(segmentFor[k])})),source:'walking'};
- }catch(e){console.warn('[walking-route] directions failed',e instanceof Error?e.name:'unknown',e instanceof Error&&['invalid_route','routing_unavailable'].includes(e.message)?e.message:'request_failed');return approximate(indices,'تم ترتيب النقاط، لكن رسم مسار المشي غير متاح حاليًا — استخدم إعادة ترتيب للمحاولة مجددًا');}
+  const matrix=await request('/matrix/foot-walking',{locations:points,metrics:['duration']},key);
+  if(!Array.isArray(matrix.durations)||matrix.durations.length!==points.length)throw Error('invalid_matrix');
+  return plan(orderStops(matrix.durations),'walking');
+ }catch(e){console.warn('[walking-route] matrix fallback',e instanceof Error?e.name:'unknown');return fallback();}
 }
 export async function getWalkingRoute(requestedOrigin:Coord|null,expectedIds:string[]):Promise<WalkingPlan|null>{
  const {staff,db,user}=await staffContext();
