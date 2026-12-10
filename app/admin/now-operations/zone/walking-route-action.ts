@@ -1,5 +1,6 @@
 'use server';
 import {staffContext} from '../data';
+import {DEMO_STOPS} from './walking-demo-data';
 import {HADABA_PICKUP,validCoord,distance,orderStops,type Coord,type WalkingPlan} from './walking-route-core';
 const API='https://api.heigit.org/openrouteservice/v2';
 const cache=new Map<string,{until:number;plan:Promise<WalkingPlan>}>();
@@ -56,4 +57,20 @@ export async function getWalkingRoute(requestedOrigin:Coord|null,expectedIds:str
  if(cache.size>=100){const oldest=cache.keys().next().value;if(oldest)cache.delete(oldest);}
  const plan=calculate(stops,origin);cache.set(stamp,{until:time+15*60000,plan});
  return plan;
+}
+
+export async function getDemoWalkingRoute(requestedOrigin:Coord|null,expectedIds:string[]):Promise<WalkingPlan|null>{
+ if(process.env.VERCEL_ENV!=='preview')return null;
+ const {staff,db,user}=await staffContext();
+ if(staff.role!=='zone_delivery_rider'||!staff.service_area_id||!Array.isArray(expectedIds)||!expectedIds.length||expectedIds.length>5||new Set(expectedIds).size!==expectedIds.length||expectedIds.some(id=>!DEMO_STOPS.some(s=>s.id===id)))return null;
+ const area=await db.schema('now').from('service_areas').select('name_ar').eq('id',staff.service_area_id).single();
+ if(area.error||area.data?.name_ar!=='الهضبة')return null;
+ const stops=DEMO_STOPS.filter(s=>expectedIds.includes(s.id));
+ const origin=validCoord(requestedOrigin)&&distance(requestedOrigin,HADABA_PICKUP)<8000?requestedOrigin:HADABA_PICKUP;
+ const stamp=JSON.stringify(['demo',user.id,origin,stops]),time=Date.now(),hit=cache.get(stamp);
+ if(hit&&hit.until>time)return hit.plan;
+ for(const [k,v] of cache)if(v.until<=time)cache.delete(k);
+ if(time-(recent.get(user.id)??0)<2000)return null;
+ recent.set(user.id,time);if(cache.size>=100){const first=cache.keys().next().value;if(first)cache.delete(first);}
+ const plan=calculate(stops,origin);cache.set(stamp,{until:time+15*60000,plan});return plan;
 }
