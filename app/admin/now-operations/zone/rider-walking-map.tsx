@@ -61,7 +61,6 @@ export default function RiderWalkingMap({trips,pending,originRef,renderLocation,
  if(!chosen)return <div className={c.empty}><Check size={32}/><strong>مفيش طلبات للتوصيل</strong><span>تم الانتهاء من الطلبات الحالية</span></div>;
  const o=chosen.order,destination=chosen.point?encodeURIComponent(chosen.point[1]+','+chosen.point[0]):null;
  const mapUrl=destination?(apple?'https://maps.apple.com/?daddr='+destination+'&dirflg=w':'https://www.google.com/maps/dir/?api=1&destination='+destination+'&travelmode=walking&dir_action=navigate'):null;
- const alternate=destination?(apple?'https://www.google.com/maps/dir/?api=1&destination='+destination+'&travelmode=walking&dir_action=navigate':'https://maps.apple.com/?daddr='+destination+'&dirflg=w'):null;
  return <section className={c.root} aria-label="التوصيل">
   <div className={c.top}><span>الطلبات المتبقية</span><strong>{stops.length}</strong></div>
   {demo&&<p className={c.demo}>وضع تجريبي</p>}
@@ -69,7 +68,6 @@ export default function RiderWalkingMap({trips,pending,originRef,renderLocation,
    <p className={c.label}>العميل التالي</p>
    <h1>{o.customer_name||'العميل'}</h1>
    <p className={c.store}>{o.store_name_ar_snapshot}</p>
-   <small className={c.code} dir="ltr">{o.order_code}</small>
    <div className={c.address}><MapPin size={20}/><div>{renderLocation(o)}</div></div>
    {o.notes&&<p className={c.note}>{o.notes}</p>}
    {mapUrl?<a className={c.navigate} href={mapUrl} target="_blank" rel="noopener noreferrer" onClick={()=>setSelected(o.id)}>افتح الموقع</a>:<p className={c.note}>الموقع غير مسجل، اتصل بالعميل لمعرفة العنوان</p>}
@@ -79,10 +77,10 @@ export default function RiderWalkingMap({trips,pending,originRef,renderLocation,
     <button type="button" className={c.detailsToggle} aria-expanded={details} onClick={()=>{setSelected(o.id);setDetails(v=>!v)}}>تفاصيل الطلب <ChevronDown size={17}/></button>
     <button type="button" className={c.issue} disabled={busy} onClick={()=>{setSelected(o.id);onIssue(chosen.trip,o)}}><AlertCircle size={17}/> فيه مشكلة</button>
    </div>
-   {details&&<div className={c.details}><ProductItems items={o.items} expanded/>{alternate&&<a href={alternate} target="_blank" rel="noopener noreferrer" onClick={()=>setSelected(o.id)}>فتح الموقع في {apple?'Google Maps':'Apple Maps'}</a>}</div>}
+   {details&&<div className={c.details}><ProductItems items={o.items} expanded/></div>}
   </article>
   {stops.length>1&&<><button className={c.all} type="button" disabled={busy} aria-expanded={showList} onClick={()=>{setSelected(o.id);setShowList(v=>!v)}}>كل الطلبات ({stops.length}) <ChevronDown size={18}/></button>
-   {showList&&<div className={c.list}>{ordered.map((s,i)=><button type="button" key={s.order.id} disabled={busy} onClick={()=>select(s.order.id)}><span className={c.number}>{i+1}</span><span><b>{s.order.customer_name||'العميل'}</b><small>{s.order.store_name_ar_snapshot} · {s.order.order_code}</small></span>{s.order.id===o.id&&<Check size={18}/>}</button>)}</div>}
+   {showList&&<div className={c.list}>{ordered.map((s,i)=><button type="button" key={s.order.id} disabled={busy} onClick={()=>select(s.order.id)}><span className={c.number}>{i+1}</span><span><b>{s.order.customer_name||'العميل'}</b><small>{s.order.store_name_ar_snapshot}</small></span>{s.order.id===o.id&&<Check size={18}/>}</button>)}</div>}
   </>}
  </section>;
 }
