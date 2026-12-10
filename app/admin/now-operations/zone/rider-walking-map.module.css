@@ -1,0 +1,13 @@
+.root{display:grid;gap:10px;min-width:0;color:#183427}
+.summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:#fff;border:1px solid #dce6dd;border-radius:12px;padding:10px;gap:6px;text-align:center}
+.summary>div{display:grid;gap:4px;min-width:0}.summary>div+div{border-inline-start:1px solid #e0e9e1}
+.summary small,.title small,.list small{color:#64786b;font-size:11px;display:block}.summary strong{font-size:16px;font-weight:800}
+.mapFrame{position:relative;isolation:isolate;border-radius:14px;overflow:hidden;border:1px solid #dce6dd;background:#e7eee7}
+.map{height:clamp(260px,55dvh,560px);width:100%;direction:ltr;z-index:0}
+.mapWarning{position:absolute;z-index:500;bottom:22px;inset-inline:8px;background:#fff8e7;color:#8c5f1b;padding:8px;border-radius:8px;font-size:12px}
+.markerWrap{background:transparent;border:0}.marker,.startMarker{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#237c45;color:#fff;border:3px solid white;font:800 14px/1 system-ui;box-shadow:0 2px 7px #18342755}.startMarker{width:32px;height:32px;background:#183427}.selectedMarker{background:#1688e8;box-shadow:0 0 0 4px #1688e838}
+.notice{font-size:12px;background:#fff9ee;color:#805815;padding:9px 11px;border:1px solid #f1dfbb;border-radius:9px}
+.controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.controls>*{min-width:0}
+.sheet{display:grid;gap:10px;padding:14px;border:1px solid #dce6dd;border-radius:14px;background:#fff}.title{display:flex;align-items:center;gap:10px}.title>div{min-width:0;display:grid;gap:4px}.title b{font-size:16px}.number{display:grid;place-items:center;flex-shrink:0;width:34px;height:34px;border-radius:10px;background:#e9f8e9;color:#237c45;font-weight:800}
+.details{font-size:13px;display:grid;gap:7px}.list{display:grid;gap:6px}.list button{display:flex;align-items:center;text-align:start;gap:8px;background:#fff;border:1px solid #dce6dd;border-radius:9px;padding:9px;min-height:48px}.list button[data-selected=true]{border-color:#237c45;background:#f3faf4}.list button>span:nth-child(2){flex:1;min-width:0}
+@media(min-width:821px){.map{height:480px}}
