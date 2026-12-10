@@ -1,4 +1,5 @@
 import 'server-only';
+import {loadProductItems} from './product-items-data';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/src/lib/supabase/server';
 import { createAdminClient } from '@/src/lib/supabase/admin';
@@ -59,10 +60,9 @@ export async function loadWorkspace(role:Role,search:string){
  const holds=waiting.map(o=>({id:o.id,order_code:o.order_code,store:o.store_name_ar_snapshot,reason:fleetActive.has(o.id)?'الطلب يُدار عبر Fleet':o.payment_status!=='paid'?'بانتظار التحقق من الدفع':'بانتظار استكمال التحويل'}));
  const filtered=rows.filter(o=>!isZone||(zoneStages.includes(work.get(o.id)?.stage??'new')&&!waitingIds.has(o.id)));
  const allowedIds=filtered.map(o=>o.id);
- const items=allowedIds.length?await now.from('order_items').select('order_id,product_name_ar_snapshot,variant_name_ar_snapshot,quantity,configuration_snapshot').in('order_id',allowedIds):{data:[],error:null};
- if(items.error)throw new Error('تعذر تحميل تفاصيل الطلب');
+ const items=await loadProductItems(db,allowedIds);
  const invoiceResult=isZone&&allowedIds.length?await db.from('dp_invoices').select('order_id').in('order_id',allowedIds):{data:[],error:null};
  if(invoiceResult.error)throw new Error('تعذر تحميل حالة الحسابات');
  const accounted=new Set((invoiceResult.data??[]).map(i=>i.order_id));
- return {staff,rows:filtered,work,issues,holds,fleetActive,accounted,area:ar.data?.name_ar??'جميع المناطق',stores:sr.data??[],items:items.data??[]};
+ return {staff,rows:filtered,work,issues,holds,fleetActive,accounted,area:ar.data?.name_ar??'جميع المناطق',stores:sr.data??[],items};
 }
