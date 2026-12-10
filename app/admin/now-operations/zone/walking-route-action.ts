@@ -7,7 +7,7 @@ const cache=new Map<string,{until:number;plan:Promise<WalkingPlan>}>();
 const recent=new Map<string,number>();
 async function request(path:string,body:object,key:string){
  const response=await fetch(API+path,{method:'POST',headers:{Authorization:key,'Content-Type':'application/json',Accept:'application/json, application/geo+json'},body:JSON.stringify(body),cache:'no-store',signal:AbortSignal.timeout(12000)});
- if(!response.ok)throw Error('routing_unavailable');
+ if(!response.ok){let code:unknown;try{code=(await response.json())?.error?.code}catch{}console.warn('[walking-route] provider response',path,response.status,typeof code==='number'?code:'unknown');throw Error('routing_unavailable');}
  return response.json();
 }
 async function calculate(stops:{id:string;point:Coord}[],origin:Coord):Promise<WalkingPlan>{
@@ -27,12 +27,14 @@ async function calculate(stops:{id:string;point:Coord}[],origin:Coord):Promise<W
   // Deduplicate adjacent equal coordinates for ORS, retain every customer in the plan.
   const unique:Coord[]=[origin],segmentFor:number[]=[];
   for(const p of ordered.slice(1)){if(distance(unique[unique.length-1],p)<.01)segmentFor.push(-1);else{segmentFor.push(unique.length-1);unique.push(p);}}
-  const data=await request('/directions/foot-walking/geojson',{coordinates:unique,instructions:false},key);
-  const feature=data.features?.[0],summary=feature?.properties?.summary,segments=feature?.properties?.segments;
+  const data=await request('/directions/foot-walking/geojson',{coordinates:unique,instructions:true,geometry:true},key);
+  const feature=data.features?.[0],summary=feature?.properties?.summary;
+  const rawSegments=feature?.properties?.segments;
+  const segments=Array.isArray(rawSegments)&&rawSegments.length===unique.length-1?rawSegments:unique.length===2&&Number.isFinite(summary?.distance)&&Number.isFinite(summary?.duration)?[summary]:null;
   const line=feature?.geometry?.coordinates;
   if(!Array.isArray(line)||line.length<2||!line.every(validCoord)||!Number.isFinite(summary?.distance)||!Number.isFinite(summary?.duration)||!Array.isArray(segments)||segments.length!==unique.length-1||segments.some((s:{distance:number;duration:number})=>!Number.isFinite(s.distance)||!Number.isFinite(s.duration)))throw Error('invalid_route');
   return {ids:indices.map(i=>stops[i-1].id),origin,line,distanceM:summary.distance,durationS:summary.duration,legs:indices.map((i,k)=>({id:stops[i-1].id,distanceM:segmentFor[k]<0?0:segments[segmentFor[k]].distance,durationS:segmentFor[k]<0?0:segments[segmentFor[k]].duration})),source:'walking'};
- }catch{return approximate(indices,'تم ترتيب النقاط، لكن رسم مسار المشي غير متاح حاليًا');}
+ }catch(e){console.warn('[walking-route] directions failed',e instanceof Error?e.name:'unknown',e instanceof Error&&['invalid_route','routing_unavailable'].includes(e.message)?e.message:'request_failed');return approximate(indices,'تم ترتيب النقاط، لكن رسم مسار المشي غير متاح حاليًا — استخدم إعادة ترتيب للمحاولة مجددًا');}
 }
 export async function getWalkingRoute(requestedOrigin:Coord|null,expectedIds:string[]):Promise<WalkingPlan|null>{
  const {staff,db,user}=await staffContext();
@@ -55,7 +57,7 @@ export async function getWalkingRoute(requestedOrigin:Coord|null,expectedIds:str
  if(time-(recent.get(user.id)??0)<4000)return null;
  recent.set(user.id,time);
  if(cache.size>=100){const oldest=cache.keys().next().value;if(oldest)cache.delete(oldest);}
- const plan=calculate(stops,origin);cache.set(stamp,{until:time+15*60000,plan});
+ const plan=calculate(stops,origin);cache.set(stamp,{until:time+15*60000,plan});void plan.then(result=>{if(result.source==='approximate'&&cache.get(stamp)?.plan===plan)cache.delete(stamp);},()=>{if(cache.get(stamp)?.plan===plan)cache.delete(stamp);});
  return plan;
 }
 
