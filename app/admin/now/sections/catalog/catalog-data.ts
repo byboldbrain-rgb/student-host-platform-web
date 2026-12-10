@@ -12,6 +12,8 @@ type StoreRow = {
   name_ar: string;
   name_en: string | null;
   short_description_ar: string | null;
+  phone: string | null;
+  whatsapp_number: string | null;
   logo_url: string | null;
   cover_image_url: string | null;
   is_active: boolean;
@@ -102,7 +104,7 @@ export async function getCatalogOverviewData() {
     admin
       .schema('now')
       .from('stores')
-      .select('id,category_id,city_id,slug,name_ar,name_en,short_description_ar,logo_url,cover_image_url,is_active,is_manually_closed,sort_order')
+      .select('id,category_id,city_id,slug,name_ar,name_en,short_description_ar,phone,whatsapp_number,logo_url,cover_image_url,is_active,is_manually_closed,sort_order')
       .order('sort_order', { ascending: true })
       .order('name_ar', { ascending: true }),
     admin.schema('now').from('store_categories').select('id,slug,name_ar').order('sort_order', { ascending: true }),
@@ -153,7 +155,7 @@ export async function getCatalogStoreData(storeId: string) {
   const storeResult = await admin
     .schema('now')
     .from('stores')
-    .select('id,category_id,city_id,slug,name_ar,name_en,short_description_ar,logo_url,cover_image_url,is_active,is_manually_closed,sort_order')
+    .select('id,category_id,city_id,slug,name_ar,name_en,short_description_ar,phone,whatsapp_number,logo_url,cover_image_url,is_active,is_manually_closed,sort_order')
     .eq('id', storeId)
     .maybeSingle();
 
@@ -241,7 +243,7 @@ export async function getCatalogProductEditor(storeId: string, productId: string
     admin
       .schema('now')
       .from('stores')
-      .select('id,category_id,city_id,slug,name_ar,name_en,short_description_ar,logo_url,cover_image_url,is_active,is_manually_closed,sort_order')
+      .select('id,category_id,city_id,slug,name_ar,name_en,short_description_ar,phone,whatsapp_number,logo_url,cover_image_url,is_active,is_manually_closed,sort_order')
       .eq('id', storeId)
       .maybeSingle(),
     admin
