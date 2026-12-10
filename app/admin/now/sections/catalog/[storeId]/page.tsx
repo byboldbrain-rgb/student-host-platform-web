@@ -303,6 +303,12 @@ export default async function CatalogStorePage({
                 اسم المتجر بالإنجليزية
                 <input name="name_en" defaultValue={store.name_en ?? ''} className={inputClass} dir="ltr" />
               </label>
+              <label className={labelClass}>رقم الاتصال بالمتجر
+                <input name="phone" type="tel" inputMode="tel" maxLength={40} defaultValue={store.phone ?? ''} placeholder="رقم الهاتف أو الخط الساخن" className={inputClass} dir="ltr" />
+              </label>
+              <label className={labelClass}>رقم واتساب المتجر
+                <input name="whatsapp_number" type="tel" inputMode="tel" maxLength={40} defaultValue={store.whatsapp_number ?? ''} placeholder="رقم واتساب إن وجد" className={inputClass} dir="ltr" />
+              </label>
               <label className={`${labelClass} md:col-span-2`}>
                 الوصف المختصر
                 <textarea name="short_description_ar" defaultValue={store.short_description_ar ?? ''} className={textareaClass} />
