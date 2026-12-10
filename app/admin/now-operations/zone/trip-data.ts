@@ -18,7 +18,7 @@ export async function loadTrips(rider=false){
  const ids=(links.data??[]).map(x=>x.order_id);
  const col='id,order_code,store_name_ar_snapshot,status,customer_name,customer_phone,address,landmark,notes,created_at,preparing_at';
  const [assigned,queue,ledger,invoice,days,item,issues]=await Promise.all([
- ids.length?now.from('orders').select(rider?col+',delivery_latitude,delivery_longitude':col).eq('service_area_id',areaId).in('id',ids):Promise.resolve({data:[],error:null}),
+ ids.length?(rider?now.from('orders').select('id,order_code,store_name_ar_snapshot,status,customer_name,customer_phone,address,landmark,notes,created_at,preparing_at,delivery_latitude,delivery_longitude').eq('service_area_id',areaId).in('id',ids):now.from('orders').select(col).eq('service_area_id',areaId).in('id',ids)):Promise.resolve({data:[],error:null}),
  rider?Promise.resolve({data:[],error:null}):now.from('orders').select(col).eq('service_area_id',areaId).in('status',['preparing','out_for_delivery']).eq('payment_status','paid').order('created_at',{ascending:true}).limit(300),
  !rider&&tids.length?db.from('dp_trips').select('id,revision,bus_fee,delivery_fee,rider_advance,partner_id,business_date').in('id',tids):Promise.resolve({data:[],error:null}),
  !rider&&tids.length?db.from('dp_invoices').select('id,trip_id,order_id,manual_store,amount').in('trip_id',tids).limit(9000):Promise.resolve({data:[],error:null}),
