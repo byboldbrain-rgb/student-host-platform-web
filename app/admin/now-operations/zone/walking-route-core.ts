@@ -22,4 +22,4 @@ export function orderStops(cost:(number|null)[][]):number[]{
  for(let pass=0;pass<6;pass++){let improved=false;for(let i=0;i<n-1;i++)for(let j=i+1;j<n;j++){const r=[...result.slice(0,i),...result.slice(i,j+1).reverse(),...result.slice(j+1)];if(score(r)+.01<score(result)){result.splice(0,n,...r);improved=true;}}if(!improved)break;}
  if(!Number.isFinite(score(result)))throw Error('unreachable');return result;
 }
-export type WalkingPlan={ids:string[];origin:Coord;line:Coord[];distanceM:number|null;durationS:number|null;legs:{id:string;distanceM:number;durationS:number}[];source:'walking'|'approximate';warning?:string};
+export type WalkingPlan={ids:string[];origin:Coord;line:Coord[];distanceM:number|null;durationS:number|null;legs:{id:string;distanceM:number;durationS:number;line?:Coord[]}[];source:'walking'|'approximate';warning?:string};
