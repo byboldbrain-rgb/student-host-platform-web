@@ -1,6 +1,6 @@
 'use client';
 import {useEffect,useMemo,useRef,useState,type ReactNode,type RefObject} from 'react';
-import {MapPin,Phone,Navigation,Check,AlertCircle,ChevronDown} from 'lucide-react';
+import {MapPin,Check,AlertCircle,ChevronDown} from 'lucide-react';
 import ProductItems from '../product-items';
 import type {Order,Trip} from './trip-data';
 import {HADABA_PICKUP,validCoord,distance,type Coord} from './walking-route-core';
@@ -72,9 +72,9 @@ export default function RiderWalkingMap({trips,pending,originRef,renderLocation,
    <small className={c.code} dir="ltr">{o.order_code}</small>
    <div className={c.address}><MapPin size={20}/><div>{renderLocation(o)}</div></div>
    {o.notes&&<p className={c.note}>{o.notes}</p>}
-   {mapUrl?<a className={c.navigate} href={mapUrl} target="_blank" rel="noopener noreferrer" onClick={()=>setSelected(o.id)}><Navigation size={23}/> افتح الموقع</a>:<p className={c.note}>الموقع غير مسجل، اتصل بالعميل لمعرفة العنوان</p>}
-   {o.customer_phone&&<a className={c.call} href={'tel:'+o.customer_phone} onClick={()=>setSelected(o.id)}><Phone size={21}/> اتصل بالعميل</a>}
-   {o.status==='out_for_delivery'&&<button type="button" className={c.deliver} disabled={busy} onClick={()=>void finish()}><Check size={24}/> {busy?'جاري الحفظ…':'تم التوصيل'}</button>}
+   {mapUrl?<a className={c.navigate} href={mapUrl} target="_blank" rel="noopener noreferrer" onClick={()=>setSelected(o.id)}>افتح الموقع</a>:<p className={c.note}>الموقع غير مسجل، اتصل بالعميل لمعرفة العنوان</p>}
+   {o.customer_phone&&<a className={c.call} href={'tel:'+o.customer_phone} onClick={()=>setSelected(o.id)}>اتصل بالعميل</a>}
+   {o.status==='out_for_delivery'&&<button type="button" className={c.deliver} disabled={busy} onClick={()=>void finish()}>{busy?'جاري الحفظ…':'تم التوصيل'}</button>}
    <div className={c.cardFooter}>
     <button type="button" className={c.detailsToggle} aria-expanded={details} onClick={()=>{setSelected(o.id);setDetails(v=>!v)}}>تفاصيل الطلب <ChevronDown size={17}/></button>
     <button type="button" className={c.issue} disabled={busy} onClick={()=>{setSelected(o.id);onIssue(chosen.trip,o)}}><AlertCircle size={17}/> فيه مشكلة</button>
