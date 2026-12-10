@@ -16,18 +16,23 @@ const formatDistance=(m:number)=>m<1000?Math.round(m)+' متر':(m/1000).toFixed
 const formatTime=(s:number)=>Math.ceil(s/60)+' دقيقة';
 function WalkingMap({stops,plan,selected,onSelect,gps}:{stops:Stop[];plan:WalkingPlan;selected:string;onSelect:(id:string)=>void;gps:Coord|null}){
  const host=useRef<HTMLDivElement>(null),map=useRef<Leaflet.Map|null>(null),L=useRef<typeof Leaflet|null>(null),layers=useRef<Leaflet.LayerGroup|null>(null),live=useRef<Leaflet.CircleMarker|null>(null),fitKey=useRef(''),pick=useRef(onSelect);
- const [ready,setReady]=useState(false),[failed,setFailed]=useState(false);
+ const [ready,setReady]=useState(false),[failed,setFailed]=useState(false),[tileLoading,setTileLoading]=useState(true),[mapRetry,setMapRetry]=useState(0);
  pick.current=onSelect;
- useEffect(()=>{let disposed=false;let instance:Leaflet.Map|undefined;
-  import('leaflet').then(lib=>{if(disposed||!host.current)return;L.current=lib;instance=lib.map(host.current,{zoomControl:false,scrollWheelZoom:false}).setView(latLng(HADABA_PICKUP),16);map.current=instance;
+ useEffect(()=>{let disposed=false;let instance:Leaflet.Map|undefined;let observer:ResizeObserver|undefined;let timer:ReturnType<typeof setTimeout>|undefined;let failures=0;setReady(false);setFailed(false);setTileLoading(true);
+  import('leaflet').then(lib=>{if(disposed||!host.current)return;L.current=lib;instance=lib.map(host.current,{zoomControl:false,scrollWheelZoom:false,zoomAnimation:false,fadeAnimation:false,markerZoomAnimation:false}).setView(latLng(HADABA_PICKUP),16);map.current=instance;
    lib.control.zoom({position:'topright'}).addTo(instance);
    // Standard interactive OSM tiles, no prefetch/offline download. Attribution remains visible.
-   const tiles=lib.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',referrerPolicy:'strict-origin-when-cross-origin'}).addTo(instance);
-   tiles.on('tileerror',()=>{if(!disposed)setFailed(true)});tiles.on('tileload',()=>{if(!disposed)setFailed(false)});
+   const tiles=lib.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,maxNativeZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',referrerPolicy:'strict-origin-when-cross-origin'});
+   const startTimer=()=>{if(timer)clearTimeout(timer);timer=setTimeout(()=>{if(!disposed){setFailed(true);setTileLoading(false)}},12000)};
+   tiles.on('loading',()=>{failures=0;if(!disposed){setTileLoading(true);setFailed(false);startTimer()}});
+   tiles.on('tileerror',()=>{failures++;if(!disposed)setFailed(true)});
+   tiles.on('load',()=>{if(timer)clearTimeout(timer);if(!disposed){setTileLoading(false);setFailed(failures>0)}});tiles.addTo(instance);startTimer();
+   observer=new ResizeObserver(()=>{if(!disposed)instance?.invalidateSize({pan:false})});observer.observe(host.current);
+   requestAnimationFrame(()=>{if(!disposed)instance?.invalidateSize({pan:false})});
    layers.current=lib.layerGroup().addTo(instance);setReady(true);
   }).catch(()=>{if(!disposed)setFailed(true)});
-  return()=>{disposed=true;instance?.remove();map.current=null;layers.current=null;live.current=null;L.current=null;fitKey.current='';};
- },[]);
+  return()=>{disposed=true;if(timer)clearTimeout(timer);observer?.disconnect();instance?.remove();map.current=null;layers.current=null;live.current=null;L.current=null;fitKey.current='';};
+ },[mapRetry]);
  const pointsKey=JSON.stringify([plan.origin,plan.ids,plan.line,stops.map(s=>[s.order.id,s.point])]);
  useEffect(()=>{const lib=L.current,m=map.current,group=layers.current;if(!ready||!lib||!m||!group)return;group.clearLayers();
   const bounds:Leaflet.LatLngExpression[]=[latLng(plan.origin)];
@@ -38,7 +43,7 @@ function WalkingMap({stops,plan,selected,onSelect,gps}:{stops:Stop[];plan:Walkin
   if(fitKey.current!==pointsKey){fitKey.current=pointsKey;m.fitBounds(lib.latLngBounds(bounds),{padding:[35,35],maxZoom:18});}
  },[ready,pointsKey,selected,plan,stops]);
  useEffect(()=>{const lib=L.current,m=map.current;if(!ready||!lib||!m)return;if(gps){if(live.current)live.current.setLatLng(latLng(gps));else live.current=lib.circleMarker(latLng(gps),{radius:7,fillColor:'#1688e8',fillOpacity:1,color:'#fff',weight:3}).addTo(m).bindTooltip('موقعي');}else{live.current?.remove();live.current=null;}},[ready,gps]);
- return <div className={c.mapFrame}><div ref={host} className={c.map} aria-label="خريطة مسار توصيل الطلبات"/>{failed&&<p className={c.mapWarning}>تعذر تحميل بعض أجزاء الخريطة — استخدم قائمة التسليم أدناه</p>}</div>;
+ return <div className={c.mapFrame}><div ref={host} className={c.map} aria-label="خريطة مسار توصيل الطلبات"/>{tileLoading&&!failed&&<p className={c.mapWarning}>جاري تحميل خريطة الشوارع...</p>}{failed&&<div className={c.mapWarning}>تعذر تحميل بعض أجزاء الخريطة — استخدم قائمة التسليم أدناه <button type="button" onClick={()=>setMapRetry(x=>x+1)}>إعادة تحميل الخريطة</button></div>}</div>;
 }
 export default function RiderWalkingMap({trips,pending,originRef,renderLocation,onDeliver,onIssue,demo=false}:{demo?:boolean;trips:Trip[];pending:boolean;originRef:RefObject<Coord>;renderLocation:(order:Order)=>ReactNode;onDeliver:(trip:Trip,order:Order,done:()=>void)=>Promise<void>;onIssue:(trip:Trip,order:Order)=>void}){
  const stops=useMemo(()=>trips.flatMap(trip=>trip.orders.filter(o=>!['delivered','cancelled'].includes(o.status)).map(order=>{const point=[order.delivery_longitude,order.delivery_latitude];return {trip,order,point:order.status==='out_for_delivery'&&validCoord(point)?point:null};})).sort((a,b)=>a.order.id.localeCompare(b.order.id)),[trips]);
@@ -52,7 +57,7 @@ export default function RiderWalkingMap({trips,pending,originRef,renderLocation,
   if(!rows.length||rows.length>30){setLoading(false);return;}
   const origin=originRef.current,key=JSON.stringify([demo,signature,origin]);
   const cached=revision===0?recentPlans.get(key):undefined;if(cached){setResult({signature,plan:cached});setLoading(false);return;}
-  setLoading(true);(demo?getDemoWalkingRoute:getWalkingRoute)(origin,rows.map(s=>s.order.id)).then(plan=>{if(disposed)return;if(plan){if(recentPlans.size>=20)recentPlans.clear();recentPlans.set(key,plan);setResult({signature,plan});}else setResult(null);}).catch(()=>{if(!disposed)setResult(null)}).finally(()=>{if(!disposed)setLoading(false)});
+  setLoading(true);(demo?getDemoWalkingRoute:getWalkingRoute)(origin,rows.map(s=>s.order.id)).then(plan=>{if(disposed)return;if(plan){if(plan.source==='walking'){if(recentPlans.size>=20)recentPlans.clear();recentPlans.set(key,plan);}setResult({signature,plan});}else setResult(null);}).catch(()=>{if(!disposed)setResult(null)}).finally(()=>{if(!disposed)setLoading(false)});
   return()=>{disposed=true};
  },[signature,revision,originRef]);
  const plan=result?.signature===signature?result.plan:fallback;
