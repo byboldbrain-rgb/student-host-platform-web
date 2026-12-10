@@ -60,7 +60,7 @@ export async function getWalkingRoute(requestedOrigin:Coord|null,expectedIds:str
 }
 
 export async function getDemoWalkingRoute(requestedOrigin:Coord|null,expectedIds:string[]):Promise<WalkingPlan|null>{
- if(process.env.VERCEL_ENV!=='preview')return null;
+ if(!['preview','production'].includes(process.env.VERCEL_ENV??''))return null;
  const {staff,db,user}=await staffContext();
  if(staff.role!=='zone_delivery_rider'||!staff.service_area_id||!Array.isArray(expectedIds)||!expectedIds.length||expectedIds.length>5||new Set(expectedIds).size!==expectedIds.length||expectedIds.some(id=>!DEMO_STOPS.some(s=>s.id===id)))return null;
  const area=await db.schema('now').from('service_areas').select('name_ar').eq('id',staff.service_area_id).single();
