@@ -73,3 +73,24 @@
  .root[data-zone=false] .riderToolbar small{display:block;color:#6a7d71;font-size:12px;margin-top:3px}
  .root[data-zone=false] .riderToolbarActions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
 }
+
+/* Rider account and navigation on all viewport sizes. */
+.root[data-zone=false]{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
+.root[data-zone=false] .riderNav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));position:fixed;bottom:0;left:0;right:0;padding:8px 4px max(8px,env(safe-area-inset-bottom));background:white;z-index:20;border-top:1px solid #dce6dd}
+.riderNav button{display:grid;justify-items:center;align-content:center;gap:3px;min-height:49px;color:#6a7d71;font-size:12px}
+.riderNav button[data-current=true]{color:#237c45;font-weight:800}.riderNav small{font-size:10px}
+.root[data-zone=false] .mobileProfile{display:grid;gap:14px;width:100%;max-width:540px;margin:auto}
+@media(min-width:821px){.profileIdentity{display:flex;align-items:center;gap:14px;background:white;border:1px solid #dce6dd;border-radius:14px;padding:16px}
+.profileAvatar{display:grid;place-items:center;width:54px;height:54px;border-radius:50%;background:#e5f6e5;color:#237c45;flex-shrink:0}
+.profileIdentity h1{font-size:18px;font-weight:800}.profileIdentity p{font-size:12px;color:#6a7d71;margin-top:4px}
+.profileGroup{background:white;border:1px solid #dce6dd;border-radius:14px;overflow:hidden}
+.profileRow,.profileLogout{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:14px;text-align:start;color:#237c45;font-size:14px;background:white;border:0}
+.profileRow+.profileRow,.passwordForm+.profileRow{border-top:1px solid #e5eee6}
+.profileRow span,.profileLogout span{flex:1;color:#183427}.profileRow small{color:#6a7d71;font-size:12px}
+.profileLogout,.profileLogout span{color:#b52f36}.profileLogout:disabled{opacity:.5}
+.rotated{transform:rotate(180deg)}
+.passwordForm{display:grid;gap:12px;padding:14px;border-top:1px solid #e5eee6;background:#f8fbf8}
+.passwordForm label{display:grid;gap:5px;font-size:13px;font-weight:650}
+.passwordForm input{width:100%;min-height:44px;border:1px solid #d7e3d8;border-radius:8px;background:white;padding:10px;font-size:16px;direction:ltr}
+.passwordForm p{font-size:12px;color:#64796b}
+.profilePush{border-top:1px solid #e5eee6;border-bottom:1px solid #e5eee6}.profilePushMessage{display:flex;align-items:center;gap:8px;padding:10px 14px;background:#f2faf3;color:#237c45;font-size:12px}.profilePushMessage[data-error=true]{background:#fff2f2;color:#b52f36}.profilePushMessage span{flex:1}}
