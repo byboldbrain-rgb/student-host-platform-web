@@ -11,11 +11,15 @@
 
 .accountPanel{min-width:0;background:transparent;border:0;padding:0;display:block;max-height:none}.accountScroll{min-width:0;max-height:calc(100dvh - 96px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}.accountScroll>p{margin:0 0 8px}@media(min-width:821px){.accountPanel{grid-column:3;grid-row:1 / span 2;position:sticky;top:10px}.workspace{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(360px,1.35fr)}}@media(min-width:1200px){.workspace{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(480px,1.35fr)}}@media(max-width:820px){.accountPanel{display:none;position:static}.accountPanel[data-active=true]{display:block}.accountScroll{max-height:none;overflow:visible}}
 
-/* Zone-only mobile chrome; desktop and delivery-rider headers remain unchanged. */
-.mobileHeader,.mobileProfile,.mobileSearch{display:none}
+/* Shared mobile logo header; zone navigation and desktop headers remain unchanged. */
+.mobileHeader,.mobileProfile,.mobileSearch,.riderToolbar{display:none}
 @media(max-width:820px){
 .root[data-zone=true]{padding-top:0;padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
-.root[data-zone=true]>.header{display:none}
+.root>.header{display:none}
+.root[data-zone=false]{padding-top:0;max-width:100%;overflow-x:clip;padding-bottom:max(16px,env(safe-area-inset-bottom,0px))}
+.riderToolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;flex-wrap:wrap}
+.riderToolbar strong{font-size:14px}.riderToolbar small{display:block;color:#6a7d71;font-size:12px;margin-top:3px}
+.riderToolbarActions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
 .mobileHeader{display:flex;align-items:center;justify-content:center;background:#33b14e;margin:0 -12px 12px;padding:10px 16px;min-height:78px;border-bottom:0}
 .mobileHeader img{display:block;width:160px;height:58px;max-width:60%;object-fit:contain}
 .nav{grid-template-columns:repeat(5,minmax(0,1fr));padding-top:9px}
