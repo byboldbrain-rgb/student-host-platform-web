@@ -29,7 +29,7 @@ export async function requireSupervisor(){
 }
 export const agentStages=['new','customer_confirmed','payment_verified'];
 export const zoneStages=['restaurant_confirmed','accepted','dispatch_requested','rider_assigned','picked_up','microbus_departed','local_rider_notified','zone_received','out_for_delivery','delivered'];
-export type Work={order_id:string;stage:string;agent_id:string|null;controller_id:string|null;prep_eta:string|null;batch_code:string|null;pickup_name:string|null;pickup_phone:string|null;driver_phone:string|null;vehicle_number:string|null;departed_at:string|null;local_rider_phone:string|null;updated_at:string};
+export type Work={order_id:string;stage:string;agent_id:string|null;agent_note:string|null;controller_id:string|null;prep_eta:string|null;batch_code:string|null;pickup_name:string|null;pickup_phone:string|null;driver_phone:string|null;vehicle_number:string|null;departed_at:string|null;local_rider_phone:string|null;updated_at:string};
 export type Issue={id:string;order_id:string;category:string;description:string;status:string};
 export type Order={id:string;order_code:string;status:string;payment_status:string;customer_name:string;customer_phone:string;store_id:string;store_name_ar_snapshot:string;service_area_id:string;area_name_ar_snapshot:string;address:string;landmark:string|null;notes:string|null;total_amount:number;created_at:string;order_group_id:string|null};
 export async function loadWorkspace(role:Role,search:string){
@@ -45,7 +45,7 @@ export async function loadWorkspace(role:Role,search:string){
  const rows=(result.data??[]) as Order[];
  const ids=rows.map(o=>o.id);
  const [wr,ir,ar,sr,fr]=await Promise.all([
- ids.length?now.from('operations_work').select('order_id,stage,agent_id,controller_id,prep_eta,batch_code,pickup_name,pickup_phone,driver_phone,vehicle_number,departed_at,local_rider_phone,updated_at').in('order_id',ids):Promise.resolve({data:[],error:null}),
+ ids.length?now.from('operations_work').select('order_id,stage,agent_id,agent_note,controller_id,prep_eta,batch_code,pickup_name,pickup_phone,driver_phone,vehicle_number,departed_at,local_rider_phone,updated_at').in('order_id',ids):Promise.resolve({data:[],error:null}),
  ids.length?now.from('operations_issues').select('id,order_id,category,description,status').in('order_id',ids).eq('status','open'):Promise.resolve({data:[],error:null}),
  isZone?now.from('service_areas').select('name_ar').eq('id',staff.service_area_id!).maybeSingle():Promise.resolve({data:null,error:null}),
  ids.length?now.from('stores').select('id,phone,whatsapp_number').in('id',[...new Set(rows.map(o=>o.store_id))]):Promise.resolve({data:[],error:null}),
