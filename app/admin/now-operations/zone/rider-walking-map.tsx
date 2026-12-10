@@ -75,9 +75,11 @@ export default function RiderWalkingMap({trips,pending,originRef,renderLocation,
    {mapUrl?<a className={c.navigate} href={mapUrl} target="_blank" rel="noopener noreferrer" onClick={()=>setSelected(o.id)}><Navigation size={23}/> افتح الموقع</a>:<p className={c.note}>الموقع غير مسجل، اتصل بالعميل لمعرفة العنوان</p>}
    {o.customer_phone&&<a className={c.call} href={'tel:'+o.customer_phone} onClick={()=>setSelected(o.id)}><Phone size={21}/> اتصل بالعميل</a>}
    {o.status==='out_for_delivery'&&<button type="button" className={c.deliver} disabled={busy} onClick={()=>void finish()}><Check size={24}/> {busy?'جاري الحفظ…':'تم التوصيل'}</button>}
-   <button type="button" className={c.detailsToggle} aria-expanded={details} onClick={()=>{setSelected(o.id);setDetails(v=>!v)}}>تفاصيل الطلب <ChevronDown size={17}/></button>
+   <div className={c.cardFooter}>
+    <button type="button" className={c.detailsToggle} aria-expanded={details} onClick={()=>{setSelected(o.id);setDetails(v=>!v)}}>تفاصيل الطلب <ChevronDown size={17}/></button>
+    <button type="button" className={c.issue} disabled={busy} onClick={()=>{setSelected(o.id);onIssue(chosen.trip,o)}}><AlertCircle size={17}/> فيه مشكلة</button>
+   </div>
    {details&&<div className={c.details}><ProductItems items={o.items} expanded/>{alternate&&<a href={alternate} target="_blank" rel="noopener noreferrer" onClick={()=>setSelected(o.id)}>فتح الموقع في {apple?'Google Maps':'Apple Maps'}</a>}</div>}
-   <button type="button" className={c.issue} disabled={busy} onClick={()=>{setSelected(o.id);onIssue(chosen.trip,o)}}><AlertCircle size={17}/> فيه مشكلة</button>
   </article>
   {stops.length>1&&<><button className={c.all} type="button" disabled={busy} aria-expanded={showList} onClick={()=>{setSelected(o.id);setShowList(v=>!v)}}>كل الطلبات ({stops.length}) <ChevronDown size={18}/></button>
    {showList&&<div className={c.list}>{ordered.map((s,i)=><button type="button" key={s.order.id} disabled={busy} onClick={()=>select(s.order.id)}><span className={c.number}>{i+1}</span><span><b>{s.order.customer_name||'العميل'}</b><small>{s.order.store_name_ar_snapshot} · {s.order.order_code}</small></span>{s.order.id===o.id&&<Check size={18}/>}</button>)}</div>}
