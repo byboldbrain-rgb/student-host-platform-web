@@ -2,7 +2,7 @@
 import {useEffect,useMemo,useRef,useState,type ReactNode,type RefObject} from 'react';
 import type * as Leaflet from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import {MapPin,Phone,Navigation,RefreshCw,AlertCircle,Check,LocateFixed,ChevronUp,ChevronDown,List,Footprints,Map,Compass} from 'lucide-react';
+import {MapPin,Phone,Navigation,RefreshCw,AlertCircle,Check,LocateFixed,ChevronUp,ChevronDown,List,Footprints,Map as MapIcon,Compass} from 'lucide-react';
 import ProductItems from '../product-items';
 import type {Order,Trip} from './trip-data';
 import {HADABA_PICKUP,validCoord,distance,orderStops,type Coord,type WalkingPlan} from './walking-route-core';
@@ -84,7 +84,7 @@ export default function RiderWalkingMap({trips,pending,originRef,renderLocation,
     <div className={c.eta}><div><strong>{leg?formatTime(leg.durationS):'التوصيل مشيًا'}</strong><small>{leg?formatDistance(leg.distanceM)+' · من النقطة السابقة':loading?'جاري حساب المسار':plan.source==='approximate'?'الوقت غير متاح — افتح الملاحة':'المسافة للعميل المحدد غير متاحة'}</small></div><span className={c.walkIcon}><Footprints size={25}/></span></div>
     <div className={c.customer}><span className={c.number}>{plan.ids.includes(chosen.order.id)?plan.ids.indexOf(chosen.order.id)+1:'—'}</span><div><b>{chosen.order.customer_name||'العميل'}</b><small>{chosen.order.store_name_ar_snapshot} · {chosen.order.order_code}</small></div>{chosen.order.customer_phone&&<a className={c.call} aria-label="اتصال بالعميل" href={'tel:'+chosen.order.customer_phone}><Phone size={20}/></a>}</div>
     {chosen.point?<button type="button" className={c.navigate} aria-expanded={navChoice} onClick={()=>setNavChoice(x=>!x)}><Navigation size={20}/> بدء الملاحة {navChoice?<ChevronUp size={17}/>:<ChevronDown size={17}/>}</button>:<p className={c.notice}>موقع العميل غير مسجل — راجع العنوان أو تواصل مع العميل.</p>}
-    {navChoice&&google&&apple&&<div className={c.navChoices}><a href={google} target="_blank" rel="noopener noreferrer"><Map size={18}/> Google Maps</a><a href={apple} target="_blank" rel="noopener noreferrer"><MapPin size={18}/> Apple Maps</a></div>}
+    {navChoice&&google&&apple&&<div className={c.navChoices}><a href={google} target="_blank" rel="noopener noreferrer"><MapIcon size={18}/> Google Maps</a><a href={apple} target="_blank" rel="noopener noreferrer"><MapPin size={18}/> Apple Maps</a></div>}
     {chosen.order.status==='out_for_delivery'&&<button type="button" className={c.deliver} disabled={pending} onClick={()=>{if(confirm('تأكيد تسليم الأوردر للعميل؟'))void onDeliver(chosen.trip,chosen.order,()=>{originRef.current=chosen.point??gpsRef.current??originRef.current;setSelected('');setExpanded(false);setNavChoice(false)})}}><Check size={19}/> {pending?'جاري الحفظ...':'تم التوصيل'}</button>}
     <div className={c.quickLinks}><button type="button" onClick={()=>{setExpanded(v=>!v)}}>{expanded?'إخفاء التفاصيل':'تفاصيل الطلب'}</button><button type="button" onClick={()=>{setList(v=>!v);setExpanded(true)}}>كل الطلبات ({stops.length})</button><button type="button" onClick={()=>onIssue(chosen.trip,chosen.order)}>مشكلة</button></div>
     {expanded&&<div className={c.details}>{renderLocation(chosen.order)}{chosen.order.notes&&<p>{chosen.order.notes}</p>}<ProductItems items={chosen.order.items} expanded/></div>}
