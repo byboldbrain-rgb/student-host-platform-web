@@ -6,7 +6,7 @@ import {MapPin,Phone,Navigation,RefreshCw,AlertCircle,Check,LocateFixed} from 'l
 import ProductItems from '../product-items';
 import type {Order,Trip} from './trip-data';
 import {HADABA_PICKUP,validCoord,distance,orderStops,type Coord,type WalkingPlan} from './walking-route-core';
-import {getWalkingRoute} from './walking-route-action';
+import {getWalkingRoute,getDemoWalkingRoute} from './walking-route-action';
 import c from './rider-walking-map.module.css';
 import desk from './trip-desk.module.css';
 type Stop={trip:Trip;order:Order;point:Coord|null};
@@ -40,19 +40,19 @@ function WalkingMap({stops,plan,selected,onSelect,gps}:{stops:Stop[];plan:Walkin
  useEffect(()=>{const lib=L.current,m=map.current;if(!ready||!lib||!m)return;if(gps){if(live.current)live.current.setLatLng(latLng(gps));else live.current=lib.circleMarker(latLng(gps),{radius:7,fillColor:'#1688e8',fillOpacity:1,color:'#fff',weight:3}).addTo(m).bindTooltip('موقعي');}else{live.current?.remove();live.current=null;}},[ready,gps]);
  return <div className={c.mapFrame}><div ref={host} className={c.map} aria-label="خريطة مسار توصيل الطلبات"/>{failed&&<p className={c.mapWarning}>تعذر تحميل بعض أجزاء الخريطة — استخدم قائمة التسليم أدناه</p>}</div>;
 }
-export default function RiderWalkingMap({trips,pending,originRef,renderLocation,onDeliver,onIssue}:{trips:Trip[];pending:boolean;originRef:RefObject<Coord>;renderLocation:(order:Order)=>ReactNode;onDeliver:(trip:Trip,order:Order,done:()=>void)=>Promise<void>;onIssue:(trip:Trip,order:Order)=>void}){
+export default function RiderWalkingMap({trips,pending,originRef,renderLocation,onDeliver,onIssue,demo=false}:{demo?:boolean;trips:Trip[];pending:boolean;originRef:RefObject<Coord>;renderLocation:(order:Order)=>ReactNode;onDeliver:(trip:Trip,order:Order,done:()=>void)=>Promise<void>;onIssue:(trip:Trip,order:Order)=>void}){
  const stops=useMemo(()=>trips.flatMap(trip=>trip.orders.filter(o=>!['delivered','cancelled'].includes(o.status)).map(order=>{const point=[order.delivery_longitude,order.delivery_latitude];return {trip,order,point:order.status==='out_for_delivery'&&validCoord(point)?point:null};})).sort((a,b)=>a.order.id.localeCompare(b.order.id)),[trips]);
  const routable=stops.filter(s=>s.point!==null),signature=JSON.stringify(routable.map(s=>[s.order.id,s.point]));
  const [result,setResult]=useState<{signature:string;plan:WalkingPlan}|null>(null),[loading,setLoading]=useState(false),[revision,setRevision]=useState(0),[selected,setSelected]=useState(''),[gps,setGps]=useState<Coord|null>(null),[gpsNotice,setGpsNotice]=useState(''),[watching,setWatching]=useState(false),[list,setList]=useState(false);
  const gpsRef=useRef<Coord|null>(null),watch=useRef<number|null>(null),stopsRef=useRef(routable);stopsRef.current=routable;
  useEffect(()=>()=>{if(watch.current!==null)navigator.geolocation.clearWatch(watch.current)},[]);
  const enableGps=()=>{if(!navigator.geolocation){setGpsNotice('المتصفح لا يدعم تحديد الموقع');return;}if(watch.current!==null){navigator.geolocation.clearWatch(watch.current);watch.current=null;gpsRef.current=null;setGps(null);setWatching(false);return;}setGpsNotice('');setWatching(true);watch.current=navigator.geolocation.watchPosition(p=>{const point:Coord=[p.coords.longitude,p.coords.latitude];if(validCoord(point)&&distance(point,HADABA_PICKUP)<8000){gpsRef.current=point;setGps(point);setGpsNotice('');}else {gpsRef.current=null;setGps(null);setGpsNotice('الموقع الحالي خارج نطاق الهضبة');}},()=>{setGpsNotice('تعذر تحديد الموقع — يمكنك متابعة التوصيل بدون GPS');if(watch.current!==null)navigator.geolocation.clearWatch(watch.current);watch.current=null;setWatching(false);},{enableHighAccuracy:true,maximumAge:10000,timeout:15000});};
- const fallback=useMemo<WalkingPlan>(()=>{const points=[originRef.current,...routable.map(s=>s.point!)],ids=routable.length<=30?orderStops(points.map(a=>points.map(b=>distance(a,b)))).map(i=>routable[i-1].order.id):[...routable].sort((a,b)=>distance(originRef.current,a.point!)-distance(originRef.current,b.point!)).map(s=>s.order.id);return {ids,origin:originRef.current,line:[],distanceM:null,durationS:null,legs:[],source:'approximate',warning:'ترتيب تقريبي حسب المسافة المباشرة'};},[signature,revision,originRef]);
+ const fallback=useMemo<WalkingPlan>(()=>{const points=[originRef.current,...routable.map(s=>s.point!)],ids=routable.length<=30?orderStops(points.map(a=>points.map(b=>distance(a,b)))).map(i=>routable[i-1].order.id):[...routable].sort((a,b)=>distance(originRef.current,a.point!)-distance(originRef.current,b.point!)).map(s=>s.order.id);return {ids,origin:originRef.current,line:[],distanceM:null,durationS:null,legs:[],source:'approximate',warning:'ترتيب تقريبي حسب المسافة المباشرة'};},[signature,revision,originRef,demo]);
  useEffect(()=>{let disposed=false;const rows=stopsRef.current;
   if(!rows.length||rows.length>30){setLoading(false);return;}
-  const origin=originRef.current,key=JSON.stringify([signature,origin]);
+  const origin=originRef.current,key=JSON.stringify([demo,signature,origin]);
   const cached=revision===0?recentPlans.get(key):undefined;if(cached){setResult({signature,plan:cached});setLoading(false);return;}
-  setLoading(true);getWalkingRoute(origin,rows.map(s=>s.order.id)).then(plan=>{if(disposed)return;if(plan){if(recentPlans.size>=20)recentPlans.clear();recentPlans.set(key,plan);setResult({signature,plan});}else setResult(null);}).catch(()=>{if(!disposed)setResult(null)}).finally(()=>{if(!disposed)setLoading(false)});
+  setLoading(true);(demo?getDemoWalkingRoute:getWalkingRoute)(origin,rows.map(s=>s.order.id)).then(plan=>{if(disposed)return;if(plan){if(recentPlans.size>=20)recentPlans.clear();recentPlans.set(key,plan);setResult({signature,plan});}else setResult(null);}).catch(()=>{if(!disposed)setResult(null)}).finally(()=>{if(!disposed)setLoading(false)});
   return()=>{disposed=true};
  },[signature,revision,originRef]);
  const plan=result?.signature===signature?result.plan:fallback;
