@@ -6,7 +6,7 @@ import {staffContext,BASE} from '../data';
 export type ProfileResult={ok:boolean;message:string};
 export async function changeOwnPassword(_previous:ProfileResult,form:FormData):Promise<ProfileResult>{
  const {user,staff,db}=await staffContext();
- if(staff.role!=='zone_operations_controller'||!user.email)return {ok:false,message:'لا يمكن تغيير كلمة المرور من هذا الحساب.'};
+ if(!['zone_operations_controller','zone_delivery_rider'].includes(staff.role)||!user.email)return {ok:false,message:'لا يمكن تغيير كلمة المرور من هذا الحساب.'};
  const current=String(form.get('current')??''),next=String(form.get('next')??''),confirmation=String(form.get('confirmation')??'');
  if(!current||new TextEncoder().encode(current).length>1024)return {ok:false,message:'أدخل كلمة المرور الحالية.'};
  if(next.length<12||new TextEncoder().encode(next).length>72)return {ok:false,message:'كلمة المرور الجديدة يجب أن تكون 12 حرفًا على الأقل وبحد أقصى 72 بايت.'};

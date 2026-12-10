@@ -5,7 +5,7 @@ import {zonePushStatus,enableZonePush,disableZonePush} from './push-actions';
 import c from './trip-desk.module.css';
 function supported(){return typeof window!=='undefined'&&'serviceWorker'in navigator&&'PushManager'in window&&'Notification'in window}
 function key(v:string){const b=window.atob((v+'='.repeat((4-v.length%4)%4)).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(b,x=>x.charCodeAt(0))}
-export default function ZonePushButton({onEndpointChange}:{onEndpointChange?:(endpoint:string)=>void}){
+export default function ZonePushButton({onEndpointChange,rider=false}:{rider?:boolean;onEndpointChange?:(endpoint:string)=>void}){
  const [enabled,setEnabled]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[failed,setFailed]=useState(false);
  useEffect(()=>{let live=true;async function load(){if(!supported())return;try{const reg=await navigator.serviceWorker.register('/sw.js');const sub=await reg.pushManager.getSubscription();if(live&&sub)onEndpointChange?.(sub.endpoint);if(sub&&Notification.permission==='granted'){const on=await zonePushStatus(sub.endpoint);if(live)setEnabled(on)}}catch{}}void load();return()=>{live=false}},[onEndpointChange]);
  async function toggle(){
@@ -22,11 +22,11 @@ export default function ZonePushButton({onEndpointChange}:{onEndpointChange?:(en
    if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key(pub)});
    await enableZonePush(sub.toJSON());
    onEndpointChange?.(sub.endpoint);
-   setEnabled(true);setMessage('تم تفعيل إشعارات الطلبات الجديدة على هذا الجهاز.');
+   setEnabled(true);setMessage(rider?'تم تفعيل إشعارات الرحلات الجديدة على هذا الجهاز.':'تم تفعيل إشعارات الطلبات الجديدة على هذا الجهاز.');
    // Local confirmation only; does not imply a server push was delivered.
-   try{await reg.showNotification('Navienty Now',{body:'تم تفعيل إشعارات التشغيل',tag:'zone-push-enabled',icon:'/icon-192.png',data:{url:'/admin/now-operations/zone'}})}catch{}
+   try{await reg.showNotification('Navienty Now',{body:'تم تفعيل إشعارات التشغيل',tag:'zone-push-enabled',icon:'/icon-192.png',data:{url:rider?'/admin/now-operations/rider':'/admin/now-operations/zone'}})}catch{}
   }catch(e){setFailed(true);setMessage(e instanceof Error?e.message:'تعذر تفعيل الإشعارات.')}
   finally{setBusy(false)}
  }
- return <div className={c.profilePush}><button type="button" className={c.profileRow} disabled={busy} aria-pressed={enabled} aria-label={enabled?'إيقاف إشعارات الطلبات':'تفعيل إشعارات الطلبات'} onClick={()=>void toggle()}>{busy?<LoaderCircle size={20} className={c.pushSpin}/>:enabled?<BellRing size={20}/>:<Bell size={20}/>}<span>إشعارات الطلبات الجديدة</span><small>{busy?'جارٍ الحفظ…':enabled?'مفعّل':'غير مفعّل'}</small></button>{message&&<div className={c.profilePushMessage} data-error={failed} role={failed?'alert':'status'}><span>{message}</span><button type="button" aria-label="إغلاق الرسالة" onClick={()=>setMessage('')}>×</button></div>}</div>
+ return <div className={c.profilePush}><button type="button" className={c.profileRow} disabled={busy} aria-pressed={enabled} aria-label={enabled?'إيقاف إشعارات الطلبات':'تفعيل إشعارات الطلبات'} onClick={()=>void toggle()}>{busy?<LoaderCircle size={20} className={c.pushSpin}/>:enabled?<BellRing size={20}/>:<Bell size={20}/>}<span>{rider?'إشعارات الرحلات الجديدة':'إشعارات الطلبات الجديدة'}</span><small>{busy?'جارٍ الحفظ…':enabled?'مفعّل':'غير مفعّل'}</small></button>{message&&<div className={c.profilePushMessage} data-error={failed} role={failed?'alert':'status'}><span>{message}</span><button type="button" aria-label="إغلاق الرسالة" onClick={()=>setMessage('')}>×</button></div>}</div>
 }
