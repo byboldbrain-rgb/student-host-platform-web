@@ -43,3 +43,5 @@
  .nav a[data-current=true]{color:#237c45;font-weight:800}
  .nav a:focus-visible,.filter:focus-visible{outline:2px solid #237c45;outline-offset:2px}
 }
+
+.cancel{background:#b52f36;border-color:#b52f36;color:#fff}.cancel:hover{background:#99252c;border-color:#99252c}.cancel:disabled{opacity:.6;cursor:not-allowed}
