@@ -59,3 +59,17 @@
 .pushSpin{animation:zonePushSpin 1s linear infinite}
 
 @media(max-width:820px){.profilePush{border-top:1px solid #e5eee6;border-bottom:1px solid #e5eee6}.profilePush .profileRow:disabled{opacity:.65}.profilePushMessage{display:flex;align-items:flex-start;gap:8px;padding:10px 14px;background:#f2faf3;color:#237c45;font-size:12px;line-height:1.7}.profilePushMessage[data-error=true]{background:#fff2f2;color:#b52f36}.profilePushMessage span{flex:1}.profilePushMessage button{font-size:20px;line-height:1.2;color:inherit;background:transparent;border:0;min-width:28px;min-height:28px}}
+
+
+/* Keep the same branded header on desktop delivery-rider screens. */
+@media(min-width:821px){
+ .root[data-zone=false]{padding-top:0}
+ .root[data-zone=false]>.header{display:none}
+ .root[data-zone=false]>.mobileHeader{display:flex;align-items:center;justify-content:center;background:#33b14e;margin:0 -22px 12px;padding:10px 16px;min-height:78px;border-bottom:0;position:relative;isolation:isolate;overflow:hidden}
+ .root[data-zone=false]>.mobileHeader img{display:block;width:160px;height:58px;max-width:60%;object-fit:contain;transform:scale(3);transform-origin:center}
+ .root[data-zone=false] .logoFallback{font-size:20px;color:#fff;font-weight:800}
+ .root[data-zone=false] .riderToolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;flex-wrap:wrap}
+ .root[data-zone=false] .riderToolbar strong{font-size:14px}
+ .root[data-zone=false] .riderToolbar small{display:block;color:#6a7d71;font-size:12px;margin-top:3px}
+ .root[data-zone=false] .riderToolbarActions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+}
