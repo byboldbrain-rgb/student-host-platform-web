@@ -76,7 +76,7 @@
 
 /* Rider account and navigation on all viewport sizes. */
 .root[data-zone=false]{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
-.root[data-zone=false] .riderNav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));position:fixed;bottom:0;left:0;right:0;padding:8px 4px max(8px,env(safe-area-inset-bottom));background:white;z-index:20;border-top:1px solid #dce6dd}
+.root[data-zone=false] .riderNav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));position:fixed;bottom:0;left:0;right:0;padding:8px 4px max(8px,env(safe-area-inset-bottom));background:white;z-index:20;border-top:1px solid #dce6dd}
 .riderNav button{display:grid;justify-items:center;align-content:center;gap:3px;min-height:49px;color:#6a7d71;font-size:12px}
 .riderNav button[data-current=true]{color:#237c45;font-weight:800}.riderNav small{font-size:10px}
 .root[data-zone=false] .mobileProfile{display:grid;gap:14px;width:100%;max-width:540px;margin:auto}
