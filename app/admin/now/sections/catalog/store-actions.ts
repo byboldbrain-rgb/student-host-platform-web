@@ -7,6 +7,7 @@ import { redirect } from 'next/navigation';
 import { createAdminClient } from '@/src/lib/supabase/admin';
 
 import { requireNowTableAccess } from '../../lib/table-data';
+import { normalizeStorePhone } from '@/app/admin/now-operations/store-phone';
 
 const IMAGE_BUCKET = 'now-media';
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
@@ -131,6 +132,14 @@ export async function updateCatalogStore(formData: FormData) {
         short_description_ar: optionalText(formData, 'short_description_ar'),
       };
 
+      for (const key of ['phone','whatsapp_number'] as const) {
+        if (!formData.has(key)) continue;
+        const raw = text(formData, key);
+        const value = normalizeStorePhone(raw);
+        if (raw && !value) throw new Error(key === 'phone' ? 'رقم الاتصال غير صالح.' : 'رقم واتساب غير صالح.');
+        payload[key] = value;
+      }
+
       if (logo) payload.logo_url = logo.url;
       else if (removeLogo) payload.logo_url = null;
 
@@ -156,5 +165,6 @@ export async function updateCatalogStore(formData: FormData) {
   revalidatePath('/admin/now/sections/catalog');
   revalidatePath(`/admin/now/sections/catalog/${storeId}`);
   revalidatePath('/admin/now/data/stores');
+  revalidatePath('/admin/now-operations/agent');
   redirectMessage(storeId, 'success', 'تم حفظ بيانات المتجر وتحديث الصور.');
 }
