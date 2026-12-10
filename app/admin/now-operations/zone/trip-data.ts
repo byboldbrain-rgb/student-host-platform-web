@@ -3,7 +3,7 @@ import {redirect} from 'next/navigation';
 import {staffContext,BASE} from '../data';
 export type Invoice={id?:string;order_id?:string|null;manual_store?:string|null;receipt_ref?:string;amount:string};
 export type Trip={id:string;business_date:string;state:string;partner_id:string;pickup_name:string|null;pickup_phone:string|null;driver_phone:string|null;local_rider_id:string|null;created_at:string;stage_started_at:string;account_saved:boolean;account_missing_costs?:string[];draft_revision?:number;account_draft?:{invoices:Invoice[];bus:string;delivery:string;advance:string}|null;orders:Order[];account?:{revision:number;bus_fee:number;delivery_fee:number;rider_advance:number;closed:boolean;invoices:Invoice[]}};
-export type Order={id:string;order_code:string;store_name_ar_snapshot:string;status:string;customer_name?:string;customer_phone?:string;address?:string;landmark?:string|null;notes?:string|null;prep_eta?:string|null;pending_invoice?:string;created_at?:string;preparing_at?:string|null;items?:{product_name_ar_snapshot:string;quantity:number;variant_name_ar_snapshot?:string|null}[];issues?:string[]};
+export type Order={id:string;order_code:string;store_name_ar_snapshot:string;status:string;customer_name?:string;customer_phone?:string;address?:string;delivery_latitude?:number|null;delivery_longitude?:number|null;landmark?:string|null;notes?:string|null;prep_eta?:string|null;pending_invoice?:string;created_at?:string;preparing_at?:string|null;items?:{product_name_ar_snapshot:string;quantity:number;variant_name_ar_snapshot?:string|null}[];issues?:string[]};
 export async function loadTrips(rider=false){
  const {staff,db,user}=await staffContext();
  if(staff.role!==(rider?'zone_delivery_rider':'zone_operations_controller'))redirect(BASE);
@@ -18,7 +18,7 @@ export async function loadTrips(rider=false){
  const ids=(links.data??[]).map(x=>x.order_id);
  const col='id,order_code,store_name_ar_snapshot,status,customer_name,customer_phone,address,landmark,notes,created_at,preparing_at';
  const [assigned,queue,ledger,invoice,days,item,issues]=await Promise.all([
- ids.length?now.from('orders').select(col).eq('service_area_id',areaId).in('id',ids):Promise.resolve({data:[],error:null}),
+ ids.length?now.from('orders').select(rider?col+',delivery_latitude,delivery_longitude':col).eq('service_area_id',areaId).in('id',ids):Promise.resolve({data:[],error:null}),
  rider?Promise.resolve({data:[],error:null}):now.from('orders').select(col).eq('service_area_id',areaId).in('status',['preparing','out_for_delivery']).eq('payment_status','paid').order('created_at',{ascending:true}).limit(300),
  !rider&&tids.length?db.from('dp_trips').select('id,revision,bus_fee,delivery_fee,rider_advance,partner_id,business_date').in('id',tids):Promise.resolve({data:[],error:null}),
  !rider&&tids.length?db.from('dp_invoices').select('id,trip_id,order_id,manual_store,amount').in('trip_id',tids).limit(9000):Promise.resolve({data:[],error:null}),
