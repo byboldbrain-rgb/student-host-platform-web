@@ -5,7 +5,7 @@ import {redirect} from 'next/navigation';
 import {staffContext,BASE} from '../data';
 export type Invoice={id?:string;order_id?:string|null;manual_store?:string|null;receipt_ref?:string;amount:string};
 export type Trip={id:string;business_date:string;state:string;partner_id:string;pickup_name:string|null;pickup_phone:string|null;driver_phone:string|null;local_rider_id:string|null;created_at:string;stage_started_at:string;account_saved:boolean;account_missing_costs?:string[];draft_revision?:number;account_draft?:{invoices:Invoice[];bus:string;delivery:string;advance:string}|null;orders:Order[];account?:{revision:number;bus_fee:number;delivery_fee:number;rider_advance:number;closed:boolean;invoices:Invoice[]}};
-export type Order={id:string;order_code:string;store_name_ar_snapshot:string;status:string;customer_name?:string;customer_phone?:string;address?:string;delivery_latitude?:number|null;delivery_longitude?:number|null;landmark?:string|null;notes?:string|null;prep_eta?:string|null;pending_invoice?:string;created_at?:string;preparing_at?:string|null;items?:OperationsProductItem[];issues?:string[]};
+export type Order={id:string;order_code:string;store_name_ar_snapshot:string;status:string;customer_name?:string;customer_phone?:string;address?:string;delivery_latitude?:number|null;delivery_longitude?:number|null;landmark?:string|null;notes?:string|null;agent_note?:string|null;prep_eta?:string|null;pending_invoice?:string;created_at?:string;preparing_at?:string|null;items?:OperationsProductItem[];issues?:string[]};
 export async function loadTrips(rider=false){
  const {staff,db,user}=await staffContext();
  if(staff.role!==(rider?'zone_delivery_rider':'zone_operations_controller'))redirect(BASE);
@@ -28,11 +28,12 @@ export async function loadTrips(rider=false){
  ids.length?now.from('operations_issues').select('order_id,description').in('order_id',ids).eq('status','open').limit(1000):Promise.resolve({data:[],error:null})
  ]);
  if([assigned,queue,ledger,invoice,days,issues].some(x=>x.error))throw Error('تعذر تحميل بيانات التشغيل');
- const assignedWork=ids.length?await now.from('operations_work').select('order_id,prep_eta').in('order_id',ids):{data:[],error:null};
+ const assignedWork=ids.length?await now.from('operations_work').select('order_id,prep_eta,agent_note').in('order_id',ids):{data:[],error:null};
  if(assignedWork.error)throw Error('تعذر تحميل مواعيد التجهيز');
  const etaMap=new Map((assignedWork.data??[]).map(x=>[x.order_id,x.prep_eta]));
+ const agentNoteMap=new Map((assignedWork.data??[]).map(x=>[x.order_id,x.agent_note]));
  const queueIds=(queue.data??[]).map(o=>o.id);
- const work=queueIds.length?await now.from('operations_work').select('order_id,stage,prep_eta,pickup_name,pickup_phone,driver_phone,departed_at,local_rider_phone,batch_code').in('order_id',queueIds).in('stage',['restaurant_confirmed','accepted','dispatch_requested','out_for_delivery']):{data:[],error:null};
+ const work=queueIds.length?await now.from('operations_work').select('order_id,stage,prep_eta,agent_note,pickup_name,pickup_phone,driver_phone,departed_at,local_rider_phone,batch_code').in('order_id',queueIds).in('stage',['restaurant_confirmed','accepted','dispatch_requested','out_for_delivery']):{data:[],error:null};
  if(work.error)throw Error('تعذر تحميل حالة الطلبات');
  const wm=new Map((work.data??[]).map(w=>[w.order_id,w]));
  const eligible=(queue.data??[]).filter(o=>{const w=wm.get(o.id);return !!w&&(o.status==='out_for_delivery'?w.stage==='out_for_delivery'&&w.pickup_name==null&&w.pickup_phone==null&&w.driver_phone==null&&w.departed_at==null&&w.local_rider_phone==null&&w.batch_code==null:['restaurant_confirmed','accepted','dispatch_requested'].includes(w.stage));});
@@ -45,8 +46,8 @@ export async function loadTrips(rider=false){
  const items=await loadProductItems(db,[...(assigned.data??[]).map(o=>o.id),...availableOrders.map(o=>o.id)]);
  const byOrder=new Map<string,OperationsProductItem[]>();
  for(const i of items){const bucket=byOrder.get(i.order_id);if(bucket)bucket.push(i);else byOrder.set(i.order_id,[i]);}
- const orderMap=new Map((assigned.data??[]).map(o=>[o.id,{...o,prep_eta:etaMap.get(o.id),items:byOrder.get(o.id)??[],issues:(issues.data??[]).filter(i=>i.order_id===o.id).map(i=>i.description)}]));
- const available=availableOrders.map(o=>({...o,prep_eta:wm.get(o.id)?.prep_eta,pending_invoice:pendingMap.get(o.id),items:byOrder.get(o.id)??[]}));
+ const orderMap=new Map((assigned.data??[]).map(o=>[o.id,{...o,prep_eta:etaMap.get(o.id),agent_note:rider?undefined:agentNoteMap.get(o.id),items:byOrder.get(o.id)??[],issues:(issues.data??[]).filter(i=>i.order_id===o.id).map(i=>i.description)}]));
+ const available=availableOrders.map(o=>({...o,prep_eta:wm.get(o.id)?.prep_eta,agent_note:wm.get(o.id)?.agent_note,pending_invoice:pendingMap.get(o.id),items:byOrder.get(o.id)??[]}));
  const trips:Trip[]=(tr.data??[]).map(t=>{const l=(ledger.data??[]).find(x=>x.id===t.id);return {...t,draft_revision:rider?undefined:t.draft_revision,account_draft:rider?undefined:t.account_draft,orders:(links.data??[]).filter(x=>x.trip_id===t.id).flatMap(x=>{const o=orderMap.get(x.order_id);return o?[o]:[]}),account:l?{revision:l.revision,bus_fee:l.bus_fee,delivery_fee:l.delivery_fee,rider_advance:l.rider_advance,closed:!!(days.data??[]).find(x=>x.partner_id===l.partner_id&&x.business_date===l.business_date)?.closed_at,invoices:(invoice.data??[]).filter(x=>x.trip_id===t.id).map(i=>({...i,amount:String(i.amount)}))}:undefined}});
  const reconciled=trips.map(t=>['handoff','received'].includes(t.state)&&t.orders.length>0&&t.orders.length===(links.data??[]).filter(x=>x.trip_id===t.id).length&&t.orders.every(o=>['delivered','cancelled'].includes(o.status))?{...t,state:'completed'}:t);
  return {trips:rider?reconciled.filter(t=>t.state!=='completed'):reconciled,available,area:area.data.name_ar,staff:staff.display_name,partners:partners.data??[],local:local.data??[],knownRiders:knownRiders.data??[]};
