@@ -94,3 +94,5 @@
 .passwordForm input{width:100%;min-height:44px;border:1px solid #d7e3d8;border-radius:8px;background:white;padding:10px;font-size:16px;direction:ltr}
 .passwordForm p{font-size:12px;color:#64796b}
 .profilePush{border-top:1px solid #e5eee6;border-bottom:1px solid #e5eee6}.profilePushMessage{display:flex;align-items:center;gap:8px;padding:10px 14px;background:#f2faf3;color:#237c45;font-size:12px}.profilePushMessage[data-error=true]{background:#fff2f2;color:#b52f36}.profilePushMessage span{flex:1}}
+
+.agentNote{display:grid;gap:4px;min-width:0;margin:6px 0;padding:10px 12px;border:1px solid #f1dfbb;border-radius:9px;background:#fff9ee;color:#805815;font-size:13px;line-height:1.5}.agentNote b{font-size:12px}.agentNote div{white-space:pre-wrap;overflow-wrap:anywhere}
