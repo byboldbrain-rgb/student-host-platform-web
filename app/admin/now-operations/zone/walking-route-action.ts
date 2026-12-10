@@ -33,7 +33,9 @@ async function calculate(stops:{id:string;point:Coord}[],origin:Coord):Promise<W
   const segments=Array.isArray(rawSegments)&&rawSegments.length===unique.length-1?rawSegments:unique.length===2&&Number.isFinite(summary?.distance)&&Number.isFinite(summary?.duration)?[summary]:null;
   const line=feature?.geometry?.coordinates;
   if(!Array.isArray(line)||line.length<2||!line.every(validCoord)||!Number.isFinite(summary?.distance)||!Number.isFinite(summary?.duration)||!Array.isArray(segments)||segments.length!==unique.length-1||segments.some((s:{distance:number;duration:number})=>!Number.isFinite(s.distance)||!Number.isFinite(s.duration)))throw Error('invalid_route');
-  return {ids:indices.map(i=>stops[i-1].id),origin,line,distanceM:summary.distance,durationS:summary.duration,legs:indices.map((i,k)=>({id:stops[i-1].id,distanceM:segmentFor[k]<0?0:segments[segmentFor[k]].distance,durationS:segmentFor[k]<0?0:segments[segmentFor[k]].duration})),source:'walking'};
+  const waypoints=feature?.properties?.way_points;
+  const legLine=(segment:number):Coord[]|undefined=>{if(segment<0)return [];if(unique.length===2)return line;const a=waypoints?.[segment],b=waypoints?.[segment+1];return Number.isInteger(a)&&Number.isInteger(b)&&a>=0&&b>=a&&b<line.length?line.slice(a,b+1):undefined;};
+  return {ids:indices.map(i=>stops[i-1].id),origin,line,distanceM:summary.distance,durationS:summary.duration,legs:indices.map((i,k)=>({id:stops[i-1].id,distanceM:segmentFor[k]<0?0:segments[segmentFor[k]].distance,durationS:segmentFor[k]<0?0:segments[segmentFor[k]].duration,line:legLine(segmentFor[k])})),source:'walking'};
  }catch(e){console.warn('[walking-route] directions failed',e instanceof Error?e.name:'unknown',e instanceof Error&&['invalid_route','routing_unavailable'].includes(e.message)?e.message:'request_failed');return approximate(indices,'تم ترتيب النقاط، لكن رسم مسار المشي غير متاح حاليًا — استخدم إعادة ترتيب للمحاولة مجددًا');}
 }
 export async function getWalkingRoute(requestedOrigin:Coord|null,expectedIds:string[]):Promise<WalkingPlan|null>{
