@@ -18,6 +18,14 @@ export async function apply(f:FormData){
  revalidatePath(path);
  redirect(path+'?'+(error?'error='+encodeURIComponent(error.message.slice(0,200)):'success=1'));
 }
+export async function resolveRiderIssue(f:FormData){
+ const {staff,db,user}=await staffContext();
+ if(staff.role!=='order_management_agent')redirect(BASE);
+ const path=BASE+'/agent';
+ const {error}=await db.schema('now').rpc('resolve_rider_issue_as_agent',{p_actor:user.id,p_issue:val(f,'issue_id'),p_order:val(f,'order_id'),p_resolution:val(f,'description')});
+ if(!error){revalidatePath(path);revalidatePath(BASE+'/zone');revalidatePath(BASE+'/rider');}
+ redirect(path+'?stage=issues&'+(error?'error='+encodeURIComponent(error.message.slice(0,150)):'success=1'));
+}
 const teamPath=BASE+'/team';
 const fail=(code:string):never=>redirect(teamPath+'?error='+encodeURIComponent(code));
 function done(code:string):never{revalidatePath(teamPath);redirect(teamPath+'?success='+code);}
