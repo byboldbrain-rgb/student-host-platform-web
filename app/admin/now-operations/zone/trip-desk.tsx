@@ -1,5 +1,5 @@
 'use client';
-import {useEffect,useState,useRef,useCallback} from 'react';
+import {useEffect,useState,useRef,useCallback,useTransition} from 'react';
 import {useRouter} from 'next/navigation';
 import Link from 'next/link';
 import ProductItems from '../product-items';
@@ -50,7 +50,8 @@ export default function TripDesk(p:Props){
  const dirtyRef=useRef(false);const onDirty=useCallback((v:boolean)=>{dirtyRef.current=v},[]);
  const previous=useRef<string[]|null>(null);
  useEffect(()=>{const a=p.rider?p.trips.filter(t=>['handoff','received'].includes(t.state)).map(t=>t.id):p.available.map(o=>o.id);if(previous.current&&sound&&a.some(id=>!previous.current!.includes(id))){try{const ctx=new AudioContext();const osc=ctx.createOscillator();const g=ctx.createGain();osc.connect(g);g.connect(ctx.destination);g.gain.value=.12;osc.frequency.value=700;osc.start();osc.stop(ctx.currentTime+.2);osc.onended=()=>{void ctx.close()}}catch{}}previous.current=a;setSelected(x=>x.filter(id=>a.includes(id)));},[p.available,p.trips,p.rider,sound]);
- useEffect(()=>{if(demoMode)return;const refresh=()=>{if(document.visibilityState==='visible'&&!pending&&tab!==4)router.refresh()};const id=setInterval(refresh,p.rider&&tab===1?25000:8000);if(p.rider)document.addEventListener('visibilitychange',refresh);return()=>{clearInterval(id);if(p.rider)document.removeEventListener('visibilitychange',refresh)}},[router,pending,tab,p.rider,demoMode]);
+ const [refreshPending,startRefresh]=useTransition();
+ useEffect(()=>{if(demoMode)return;const refresh=()=>{const focused=document.activeElement;if(document.visibilityState!=='visible'||pending||refreshPending||tab===4||modal||dirtyRef.current||focused?.matches('input,textarea,select,[contenteditable="true"]')||document.querySelector('dialog[open]'))return;startRefresh(()=>router.refresh())};const id=setInterval(refresh,3000);document.addEventListener('visibilitychange',refresh);return()=>{clearInterval(id);document.removeEventListener('visibilitychange',refresh)}},[router,pending,refreshPending,tab,modal,demoMode,startRefresh]);
  const minutes=(v?:string|null)=>v&&now?Math.max(0,Math.floor((now-Date.parse(v))/60000)):0;
  const tripAge=(t:Trip)=>minutes(t.stage_started_at??t.created_at);
  const tripLate=(t:Trip)=>t.state==='waiting'?tripAge(t)>=10:t.state==='collecting'?tripAge(t)>=30:t.state==='handoff'?tripAge(t)>=45:t.state==='received'?tripAge(t)>=30:false;
