@@ -9,7 +9,7 @@ export default function OperationsAutoRefresh(){
   function submitted(){dirty=false;}
   function tick(){const focused=document.activeElement;if(document.visibilityState!=='visible'||dirty||pending||focused?.matches('input,textarea,select,[contenteditable="true"]')||document.querySelector('dialog[open]'))return;startTransition(()=>router.refresh());}
   document.addEventListener('input',edit);document.addEventListener('change',edit);document.addEventListener('submit',submitted);
-  const timer=window.setInterval(tick,15000);
+  const timer=window.setInterval(tick,3000);
   return()=>{window.clearInterval(timer);document.removeEventListener('input',edit);document.removeEventListener('change',edit);document.removeEventListener('submit',submitted);};
  },[router,pending,startTransition]);
  return null;
