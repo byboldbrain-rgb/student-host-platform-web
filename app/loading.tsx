@@ -1,3 +1,5 @@
+import LoadingVisibility from './loading-visibility'
+
 const SKELETON_SECTION_COUNT = 3
 const MOBILE_CARD_COUNT = 4
 const DESKTOP_PRIMARY_CARD_COUNT = 4
@@ -123,6 +125,7 @@ function HeroSkeleton() {
 
 export default function Loading() {
   return (
+    <LoadingVisibility>
     <main
       aria-busy="true"
       aria-live="polite"
@@ -510,5 +513,6 @@ export default function Loading() {
         </div>
       </div>
     </main>
+    </LoadingVisibility>
   )
 }
