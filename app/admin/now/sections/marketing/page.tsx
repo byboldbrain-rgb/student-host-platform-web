@@ -27,7 +27,9 @@ import {
   toggleMarketingVoucher,
   updateMarketingBanner,
   updateMarketingVoucher,
+  updateMarketingBannerZoneScope,
 } from './actions';
+import MarketingZoneScope, { type MarketingZone } from '../../components/marketing-zone-scope';
 
 type Banner = {
   id: string;
@@ -63,6 +65,7 @@ type Voucher = {
   first_order_only: boolean;
   is_active: boolean;
   discount_target: string;
+  service_area_ids: string[];
 };
 
 type Redemption = {
@@ -209,20 +212,24 @@ export default async function MarketingControlCenter({
   const tab: MarketingTab = query.tab && query.tab in TAB_META ? query.tab as MarketingTab : 'overview';
   const admin = createAdminClient();
 
-  const [bannerResult, voucherResult, redemptionResult, storesResult, categoriesResult, imagesResult, productsResult, areasResult] = await Promise.all([
+  const [bannerResult, voucherResult, redemptionResult, storesResult, categoriesResult, imagesResult, productsResult, areasResult, zonesResult] = await Promise.all([
     admin.schema('now').from('home_banners').select('id,admin_label,image_url,alt_text_ar,audience,sort_order,is_active,starts_at,ends_at,placement,store_id,presentation_type,action_type').order('sort_order', { ascending: true }).order('created_at', { ascending: false }),
-    admin.schema('now').from('vouchers').select('id,code,title_ar,description_ar,discount_type,discount_value,max_discount_amount,minimum_subtotal,store_id,category_id,starts_at,ends_at,max_redemptions_total,max_redemptions_per_user,first_order_only,is_active,discount_target').order('created_at', { ascending: false }),
+    admin.schema('now').from('vouchers').select('id,code,title_ar,description_ar,discount_type,discount_value,max_discount_amount,minimum_subtotal,store_id,category_id,starts_at,ends_at,max_redemptions_total,max_redemptions_per_user,first_order_only,is_active,discount_target,service_area_ids').order('created_at', { ascending: false }),
     admin.schema('now').from('voucher_redemptions').select('id,voucher_id,order_id,customer_phone_snapshot,discount_amount,status,reserved_at,redeemed_at,created_at').order('created_at', { ascending: false }).limit(5000),
     admin.schema('now').from('stores').select('id,name_ar,category_id').eq('is_active', true).order('name_ar', { ascending: true }),
     admin.schema('now').from('store_categories').select('id,name_ar').order('sort_order', { ascending: true }),
     admin.schema('now').from('home_banner_images').select('banner_id').eq('is_active', true),
     admin.schema('now').from('home_banner_products').select('banner_id').eq('is_active', true),
-    admin.schema('now').from('home_banner_service_areas').select('banner_id'),
+    admin.schema('now').from('home_banner_service_areas').select('banner_id,service_area_id'),
+    admin.schema('now').from('service_areas').select('id,name_ar,is_active').order('sort_order'),
   ]);
 
-  const firstError = [bannerResult.error, voucherResult.error, redemptionResult.error, storesResult.error, categoriesResult.error].find(Boolean);
+  const firstError = [bannerResult.error, voucherResult.error, redemptionResult.error, storesResult.error, categoriesResult.error, areasResult.error, zonesResult.error].find(Boolean);
   if (firstError) throw new Error(firstError.message);
 
+  const zones = (zonesResult.data ?? []) as MarketingZone[];
+  const bannerScopes = new Map<string,string[]>();
+  for (const row of (areasResult.data ?? []) as {banner_id:string;service_area_id:string}[]) bannerScopes.set(row.banner_id,[...(bannerScopes.get(row.banner_id) ?? []),row.service_area_id]);
   const banners = (bannerResult.data ?? []) as Banner[];
   const vouchers = (voucherResult.data ?? []) as Voucher[];
   const redemptions = (redemptionResult.data ?? []) as Redemption[];
@@ -380,6 +387,7 @@ export default async function MarketingControlCenter({
               </div>
             </div>
             <form action={createMarketingBanner} className="mt-5 space-y-5">
+              <MarketingZoneScope zones={zones} />
               <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                 <label className={labelClass}>اسم داخلي للعرض *<input name="admin_label" required className={inputClass} placeholder="مثال: خصم بداية الدراسة" /></label>
                 <label className={labelClass}>مكان الظهور<select name="placement" defaultValue="main" className={inputClass}><option value="main">الرئيسية</option><option value="exclusive_offers">عروض حصرية</option><option value="supermarket">السوبرماركت</option><option value="pharmacy">الصيدلية</option></select></label>
@@ -463,6 +471,11 @@ export default async function MarketingControlCenter({
                                 </form>
                               </div>
                             </details>
+                            <form action={updateMarketingBannerZoneScope} className="space-y-2">
+                              <input type="hidden" name="id" value={banner.id} />
+                              <MarketingZoneScope zones={zones} selected={bannerScopes.get(banner.id) ?? []} />
+                              <button className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-black">حفظ مناطق العرض</button>
+                            </form>
                             <form action={toggleMarketingBanner}>
                               <input type="hidden" name="id" value={banner.id} /><input type="hidden" name="next_active" value={banner.is_active ? 'false' : 'true'} />
                               <button className={`rounded-xl px-4 py-2.5 text-xs font-black ${banner.is_active ? 'border border-rose-200 bg-rose-50 text-rose-700' : 'bg-emerald-600 text-white'}`}>{banner.is_active ? 'إيقاف' : 'تشغيل'}</button>
@@ -484,6 +497,7 @@ export default async function MarketingControlCenter({
           <section id="new-coupon" className="scroll-mt-6 rounded-3xl border border-violet-100 bg-white p-5 shadow-sm sm:p-6">
             <div className="flex items-start gap-3"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-violet-100 text-violet-700"><TicketPercent size={18} /></span><div><h2 className="text-lg font-black text-slate-950">إنشاء كوبون</h2><p className="mt-1 text-xs font-semibold text-slate-500">القواعد مكتوبة بلغة بسيطة: الخصم، الحد الأدنى، لمن يظهر، وكم مرة يمكن استخدامه.</p></div></div>
             <form action={createMarketingVoucher} className="mt-5 space-y-5">
+              <MarketingZoneScope zones={zones} />
               <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                 <label className={labelClass}>كود الكوبون *<input name="code" required dir="ltr" className={inputClass} placeholder="WELCOME20" /></label>
                 <label className={labelClass}>اسم الكوبون *<input name="title_ar" required className={inputClass} placeholder="خصم ترحيبي" /></label>
@@ -536,6 +550,7 @@ export default async function MarketingControlCenter({
                           <summary className="flex cursor-pointer list-none items-center justify-center gap-2 px-3 py-2.5 text-xs font-black text-violet-700">تعديل <ChevronDown size={14} className="transition group-open:rotate-180" /></summary>
                           <div className="border-t border-slate-200 p-4">
                             <form action={updateMarketingVoucher} className="space-y-3">
+                              <MarketingZoneScope zones={zones} selected={voucher.service_area_ids ?? []} />
                               <input type="hidden" name="id" value={voucher.id} />
                               <div className="grid gap-3 md:grid-cols-2">
                                 <label className={labelClass}>الكود<input name="code" required dir="ltr" defaultValue={voucher.code} className={inputClass} /></label>
