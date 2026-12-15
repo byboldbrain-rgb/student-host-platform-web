@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 
 import { createAdminClient } from '@/src/lib/supabase/admin';
 import { requireNowAdmin } from '../../lib/admin-data';
+import { parseMarketingZoneScope } from '../../lib/marketing-zone-scope';
 
 const ALLOWED_CATEGORIES = new Set(['general', 'offers']);
 const ALLOWED_PLATFORMS = new Set(['all', 'ios', 'android']);
@@ -61,10 +62,13 @@ export async function sendCustomerPushCampaignAction(formData: FormData) {
     failureRedirect('invalid_destination');
   }
 
+  let areaIds: string[] = [];
+  try { areaIds = parseMarketingZoneScope(formData); } catch { failureRedirect('invalid_area'); }
   const admin = createAdminClient();
   const { data, error } = await admin
     .schema('now')
-    .rpc('enqueue_admin_customer_campaign', {
+    .rpc('enqueue_admin_customer_campaign_by_area', {
+      p_service_area_ids: areaIds,
       p_title: title,
       p_body: body,
       p_url: url,

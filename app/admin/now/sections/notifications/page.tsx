@@ -14,6 +14,7 @@ import { PageHeader } from '../../components/ui-kit';
 import { createAdminClient } from '@/src/lib/supabase/admin';
 import { requireNowAdmin } from '../../lib/admin-data';
 import { sendCustomerPushCampaignAction } from './actions';
+import MarketingZoneScope, { type MarketingZone } from '../../components/marketing-zone-scope';
 
 type SearchParams = Record<string, string | string[] | undefined>;
 
@@ -37,6 +38,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   invalid_title: 'اكتب عنوانًا من 1 إلى 100 حرف.',
   invalid_body: 'اكتب نصًا من 1 إلى 220 حرف.',
   invalid_category: 'نوع الإشعار غير صالح.',
+  invalid_area: 'اختار كل المناطق وحدها أو منطقة نشطة واحدة أو أكثر.',
   invalid_audience: 'الجمهور المحدد غير صالح.',
   invalid_destination: 'الوجهة داخل التطبيق غير مدعومة.',
   enqueue_failed: 'تعذر إضافة الإشعار إلى طابور الإرسال. حاول مرة أخرى.',
@@ -203,6 +205,9 @@ export default async function NotificationsPage({
   const errorCode = firstParam(params.error);
   const notice = firstParam(params.notice);
   const dashboard = await loadNotificationDashboard();
+  const zoneResult = await createAdminClient().schema('now').from('service_areas').select('id,name_ar,is_active').order('sort_order');
+  if (zoneResult.error) throw new Error(zoneResult.error.message);
+  const zones = (zoneResult.data ?? []) as MarketingZone[];
 
   return (
     <div className="space-y-7">
@@ -341,6 +346,7 @@ export default async function NotificationsPage({
               <span className="text-[10px] font-medium text-gray-400">حد أقصى 220 حرف</span>
             </label>
 
+            <MarketingZoneScope zones={zones} notification />
             <div className="grid gap-4 md:grid-cols-2">
               <label className="grid gap-2">
                 <span className="text-xs font-black text-gray-700">الجمهور</span>

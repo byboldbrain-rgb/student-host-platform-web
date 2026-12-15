@@ -7,6 +7,7 @@ import { redirect } from 'next/navigation';
 import { createAdminClient } from '@/src/lib/supabase/admin';
 
 import { requireNowTableAccess } from '../../lib/table-data';
+import { parseMarketingZoneScope } from '../../lib/marketing-zone-scope';
 
 const IMAGE_BUCKET = 'now-media';
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
@@ -194,9 +195,11 @@ export async function createMarketingBanner(formData: FormData) {
   const id = randomUUID();
   const admin = createAdminClient();
   let image: UploadedImage | null = null;
+  let bannerInserted = false;
 
   try {
     const fields = bannerFields(formData);
+    const areaIds = parseMarketingZoneScope(formData);
     image = await uploadImage(admin, formData.get('image'), `banners/${id}`);
     if (!image) throw new Error('اختار صورة العرض قبل الحفظ.');
 
@@ -208,7 +211,7 @@ export async function createMarketingBanner(formData: FormData) {
       alt_text_ar: fields.altTextAr,
       audience: fields.audience,
       sort_order: fields.sortOrder,
-      is_active: fields.isActive,
+      is_active: areaIds.length ? false : fields.isActive,
       starts_at: fields.startsAt,
       ends_at: fields.endsAt,
       placement: fields.placement,
@@ -221,8 +224,18 @@ export async function createMarketingBanner(formData: FormData) {
       theme: {},
     });
     if (error) throw new Error(mutationError(error));
+    bannerInserted = true;
+    if (areaIds.length) {
+      const scope = await admin.schema('now').rpc('set_home_banner_area_scope', {p_banner_id: id, p_service_area_ids: areaIds});
+      if (scope.error) throw new Error('تم حفظ العرض متوقفًا؛ تعذر تحديد المناطق. راجع إعداداته قبل التشغيل.');
+      if (fields.isActive) {
+        const activation = await admin.schema('now').from('home_banners').update({is_active:true}).eq('id', id);
+        if (activation.error) throw new Error('تم حفظ العرض والمناطق، لكن العرض ما زال متوقفًا.');
+      }
+    }
   } catch (error) {
-    if (image) await removeStoragePaths(admin, [image.storagePath]);
+    if (image && !bannerInserted) await removeStoragePaths(admin, [image.storagePath]);
+    if (bannerInserted) revalidateMarketing();
     redirectMessage('offers', 'error', error instanceof Error ? error.message : 'تعذر إنشاء العرض.');
   }
 
@@ -280,6 +293,21 @@ export async function updateMarketingBanner(formData: FormData) {
 
   revalidateMarketing();
   redirectMessage('offers', 'success', 'تم تحديث العرض.');
+}
+
+export async function updateMarketingBannerZoneScope(formData: FormData) {
+  await requireNowTableAccess('home_banners', true);
+  try {
+    const id = text(formData, 'id');
+    if (!id) throw new Error('العرض غير محدد.');
+    const areaIds = parseMarketingZoneScope(formData);
+    const {error} = await createAdminClient().schema('now').rpc('set_home_banner_area_scope', {p_banner_id:id,p_service_area_ids:areaIds});
+    if (error) throw new Error(mutationError(error));
+  } catch (error) {
+    redirectMessage('offers','error',error instanceof Error ? error.message : 'تعذر تحديد المناطق.');
+  }
+  revalidateMarketing();
+  redirectMessage('offers','success','تم تحديث مناطق العرض.');
 }
 
 export async function toggleMarketingBanner(formData: FormData) {
@@ -345,8 +373,10 @@ export async function createMarketingVoucher(formData: FormData) {
 
   try {
     const fields = voucherFields(formData);
+    const areaIds = parseMarketingZoneScope(formData);
     const admin = createAdminClient();
     const { error } = await admin.schema('now').from('vouchers').insert({
+      service_area_ids: areaIds,
       code: fields.code,
       title_ar: fields.titleAr,
       description_ar: fields.descriptionAr,
@@ -381,8 +411,10 @@ export async function updateMarketingVoucher(formData: FormData) {
   try {
     if (!id) throw new Error('الكوبون غير محدد.');
     const fields = voucherFields(formData);
+    const areaIds = parseMarketingZoneScope(formData);
     const admin = createAdminClient();
     const { error } = await admin.schema('now').from('vouchers').update({
+      service_area_ids: areaIds,
       code: fields.code,
       title_ar: fields.titleAr,
       description_ar: fields.descriptionAr,
