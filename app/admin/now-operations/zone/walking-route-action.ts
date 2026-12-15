@@ -29,8 +29,9 @@ export async function getWalkingRoute(requestedOrigin:Coord|null,expectedIds:str
  const {staff,db,user}=await staffContext();
  if(staff.role!=='zone_delivery_rider'||!staff.service_area_id||!Array.isArray(expectedIds)||expectedIds.length>30||expectedIds.some(x=>typeof x!=='string'))return null;
  const now=db.schema('now');
- const area=await now.from('service_areas').select('name_ar').eq('id',staff.service_area_id).single();
- if(area.error||area.data?.name_ar!=='الهضبة')return null;
+ const area=await now.from('service_areas').select('minibus_pickup_latitude,minibus_pickup_longitude,is_active').eq('id',staff.service_area_id).single();
+ if(area.error||!area.data?.is_active)return null;
+ const pickup=[area.data.minibus_pickup_longitude,area.data.minibus_pickup_latitude];if(!validCoord(pickup))return null;
  const trips=await now.from('operations_trips').select('id').eq('local_rider_id',user.id).eq('service_area_id',staff.service_area_id).eq('state','received');
  if(trips.error||!trips.data?.length)return null;
  const links=await now.from('operations_trip_orders').select('order_id').in('trip_id',trips.data.map(t=>t.id)).limit(9000);
@@ -39,7 +40,7 @@ export async function getWalkingRoute(requestedOrigin:Coord|null,expectedIds:str
  if(orders.error||!orders.data||orders.data.length>30)return null;
  const stops=orders.data.flatMap(o=>{const point=[o.delivery_longitude,o.delivery_latitude];return validCoord(point)?[{id:o.id,point}]:[];}).sort((a,b)=>a.id.localeCompare(b.id));
  if(!stops.length||stops.map(s=>s.id).join(',')!==[...expectedIds].sort().join(','))return null;
- const origin=validCoord(requestedOrigin)&&distance(requestedOrigin,HADABA_PICKUP)<8000?requestedOrigin:HADABA_PICKUP;
+ const origin=validCoord(requestedOrigin)&&distance(requestedOrigin,pickup)<8000?requestedOrigin:pickup;
  const stamp=JSON.stringify([user.id,origin.map(x=>Math.round(x*1e5)/1e5),stops]);
  const time=Date.now(),hit=cache.get(stamp);if(hit&&hit.until>time)return hit.plan;
  for(const [k,v] of cache)if(v.until<=time)cache.delete(k);for(const [k,v] of recent)if(time-v>60000)recent.delete(k);
