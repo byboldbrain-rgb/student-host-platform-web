@@ -5,7 +5,7 @@ const errors:Record<string,string>={invalid:'راجع الاسم والدور ا
 const successes:Record<string,string>={created:'تم إنشاء حساب الموظف وتعيين صلاحياته',updated:'تم حفظ بيانات الموظف',credentials:'تم تحديث بيانات الدخول',archived:'تم أرشفة الموظف وإيقاف وصوله للتشغيل',restored:'تم استعادة الموظف بحالة موقوف؛ فعّله عند الحاجة'};
 export default async function Page({searchParams}:{searchParams:Promise<{error?:string;success?:string}>}){
  const {db}=await requireSupervisor();const params=await searchParams;
- const [s,a]=await Promise.all([db.schema('now').from('operations_staff').select('user_id,display_name,role,service_area_id,is_active,archived_at').order('display_name'),db.schema('now').from('service_areas').select('id,name_ar,is_active').order('name_ar')]);
+ const [s,a]=await Promise.all([db.schema('now').from('operations_staff').select('user_id,display_name,role,service_area_id,additional_service_area_ids,is_active,archived_at').order('display_name'),db.schema('now').from('service_areas').select('id,name_ar,is_active').order('name_ar')]);
  if(s.error||a.error)throw new Error('تعذر تحميل فريق التشغيل');
  const areas=a.data??[];
  const staff=await Promise.all((s.data??[]).map(async e=>{const auth=await db.auth.admin.getUserById(e.user_id);return {...e,email:auth.data?.user?.email??null};}));

@@ -6,7 +6,7 @@ import { createAdminClient } from '@/src/lib/supabase/admin';
 
 export const BASE='/admin/now-operations';
 export type Role='order_management_agent'|'zone_operations_controller'|'zone_delivery_rider';
-export type Staff={user_id:string;role:Role;service_area_id:string|null;display_name:string;is_active:boolean};
+export type Staff={user_id:string;role:Role;service_area_id:string|null;additional_service_area_ids:string[];display_name:string;is_active:boolean};
 export async function identity(){
  const {data:{user}}=await (await createClient()).auth.getUser();
  if(!user) redirect(BASE+'/login');
@@ -15,7 +15,7 @@ export async function identity(){
 export async function staffContext(){
  const user=await identity();
  const db=createAdminClient();
- const {data,error}=await db.schema('now').from('operations_staff').select('user_id,role,service_area_id,display_name,is_active').eq('user_id',user.id).eq('is_active',true).maybeSingle();
+ const {data,error}=await db.schema('now').from('operations_staff').select('user_id,role,service_area_id,additional_service_area_ids,display_name,is_active').eq('user_id',user.id).eq('is_active',true).is('archived_at',null).maybeSingle();
  if(error||!data) redirect('/admin/unauthorized');
  const staff=data as Staff;
  if((!['order_management_agent','zone_operations_controller','zone_delivery_rider'].includes(staff.role))||(staff.role!=='order_management_agent'&&!staff.service_area_id)) redirect('/admin/unauthorized');
@@ -76,3 +76,7 @@ export async function loadWorkspace(role:Role,search:string){
  const accounted=new Set((invoiceResult.data??[]).map(i=>i.order_id));
  return {staff,rows:filtered,work,issues,holds,fleetActive,accounted,area:ar.data?.name_ar??'جميع المناطق',stores:sr.data??[],items};
 }
+
+export function staffZoneIds(staff:Staff):string[]{return staff.service_area_id?[...new Set([staff.service_area_id,...(staff.role==='zone_operations_controller'?(staff.additional_service_area_ids??[]):[])])]:[];}
+export type StaffZone={id:string;name_ar:string;is_active:boolean};
+export async function controllerZones(){const {staff,db}=await staffContext();if(staff.role!=='zone_operations_controller')redirect(BASE);const ids=staffZoneIds(staff);const r=await db.schema('now').from('service_areas').select('id,name_ar,is_active').in('id',ids).order('sort_order');if(r.error)throw Error('تعذر تحميل المناطق');return {staff,db,zones:(r.data??[]) as StaffZone[]};}

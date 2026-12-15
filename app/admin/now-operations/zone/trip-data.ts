@@ -2,17 +2,19 @@ import 'server-only';
 import {loadProductItems} from '../product-items-data';
 import type {OperationsProductItem} from '../product-item-types';
 import {redirect} from 'next/navigation';
-import {staffContext,BASE} from '../data';
+import {staffContext,staffZoneIds,BASE} from '../data';
+import {validCoord,type Coord} from './walking-route-core';
 export type Invoice={id?:string;order_id?:string|null;manual_store?:string|null;receipt_ref?:string;amount:string};
 export type Trip={id:string;business_date:string;state:string;partner_id:string;pickup_name:string|null;pickup_phone:string|null;driver_phone:string|null;local_rider_id:string|null;created_at:string;stage_started_at:string;account_saved:boolean;account_missing_costs?:string[];draft_revision?:number;account_draft?:{invoices:Invoice[];bus:string;delivery:string;advance:string}|null;orders:Order[];account?:{revision:number;bus_fee:number;delivery_fee:number;rider_advance:number;closed:boolean;invoices:Invoice[]}};
 export type Order={id:string;order_code:string;store_name_ar_snapshot:string;status:string;customer_name?:string;customer_phone?:string;address?:string;delivery_latitude?:number|null;delivery_longitude?:number|null;landmark?:string|null;notes?:string|null;agent_note?:string|null;prep_eta?:string|null;pending_invoice?:string;created_at?:string;preparing_at?:string|null;items?:OperationsProductItem[];issues?:string[]};
-export async function loadTrips(rider=false){
+export async function loadTrips(rider=false,requestedArea?:string){
  const {staff,db,user}=await staffContext();
  if(staff.role!==(rider?'zone_delivery_rider':'zone_operations_controller'))redirect(BASE);
- const now=db.schema('now'),areaId=staff.service_area_id!;
+ const now=db.schema('now'),areaId=requestedArea??staff.service_area_id!;
+ if(!staffZoneIds(staff).includes(areaId))redirect('/admin/unauthorized');
  let tq=now.from('operations_trips').select('id,business_date,state,partner_id,pickup_name,pickup_phone,driver_phone,local_rider_id,created_at,stage_started_at,account_saved,account_draft,draft_revision,account_missing_costs').eq('service_area_id',areaId).neq('state','cancelled').order('created_at',{ascending:false});
  if(rider)tq=tq.eq('local_rider_id',user.id).or('state.in.(handoff,received),and(state.eq.completed,updated_at.gte.'+new Date(Date.now()-86400000).toISOString()+')');else tq=tq.or('state.in.(waiting,collecting,handoff,received),account_saved.eq.false,created_at.gte.'+new Date(Date.now()-7*86400000).toISOString());
- const [tr,area,partners,local,knownRiders]=await Promise.all([tq.limit(300),now.from('service_areas').select('name_ar').eq('id',areaId).single(),rider?Promise.resolve({data:[],error:null}):db.from('dp_partners').select('id,name').order('name'),rider?Promise.resolve({data:[],error:null}):now.from('operations_staff').select('user_id,display_name').eq('role','zone_delivery_rider').eq('service_area_id',areaId).eq('is_active',true).is('archived_at',null),rider?Promise.resolve({data:[],error:null}):db.from('dp_riders').select('id,partner_id,name,phone').order('name').limit(500)]);
+ const [tr,area,partners,local,knownRiders]=await Promise.all([tq.limit(300),now.from('service_areas').select('name_ar,is_active,minibus_pickup_latitude,minibus_pickup_longitude').eq('id',areaId).single(),rider?Promise.resolve({data:[],error:null}):db.from('dp_partners').select('id,name').order('name'),rider?Promise.resolve({data:[],error:null}):now.from('operations_staff').select('user_id,display_name').eq('role','zone_delivery_rider').eq('service_area_id',areaId).eq('is_active',true).is('archived_at',null),rider?Promise.resolve({data:[],error:null}):db.from('dp_riders').select('id,partner_id,name,phone').order('name').limit(500)]);
  if(tr.error||area.error||partners.error||local.error||knownRiders.error)throw Error('تعذر تحميل الرحلات');
  const tids=(tr.data??[]).map(t=>t.id);
  const links=tids.length?await now.from('operations_trip_orders').select('trip_id,order_id').in('trip_id',tids).limit(9000):{data:[],error:null};
@@ -54,5 +56,7 @@ export async function loadTrips(rider=false){
  const cancelled=rider?(ids.length?await cancelQuery.in('id',ids):{data:[],error:null}):await cancelQuery;
  if(cancelled.error)throw Error('تعذر تحميل تنبيهات الإلغاء');
  const reconciled=trips.map(t=>['handoff','received'].includes(t.state)&&t.orders.length>0&&t.orders.length===(links.data??[]).filter(x=>x.trip_id===t.id).length&&t.orders.every(o=>['delivered','cancelled'].includes(o.status))?{...t,state:'completed'}:t);
- return {trips:rider?reconciled.filter(t=>t.state!=='completed'):reconciled,cancelled:cancelled.data??[],available,area:area.data.name_ar,staff:staff.display_name,partners:partners.data??[],local:local.data??[],knownRiders:knownRiders.data??[]};
+ const point=[area.data.minibus_pickup_longitude,area.data.minibus_pickup_latitude];
+ const pickup:Coord|null=validCoord(point)?point:null;
+ return {areaId,areaActive:area.data.is_active,pickup,trips:rider?reconciled.filter(t=>t.state!=='completed'):reconciled,cancelled:cancelled.data??[],available,area:area.data.name_ar,staff:staff.display_name,partners:partners.data??[],local:local.data??[],knownRiders:knownRiders.data??[]};
 }

@@ -41,7 +41,10 @@ async function fields(db:DB,f:FormData){
   const {data,error}=await db.schema('now').from('service_areas').select('id').eq('id',area).eq('is_active',true).maybeSingle();
   if(error||!data)fail('zone_required');
  }
- return {display_name,role,service_area_id:role==='order_management_agent'?null:area};
+ const additional_service_area_ids=role==='zone_operations_controller'?[...new Set(f.getAll('additional_service_area_ids').map(String))].filter(x=>x!==area):[];
+ if(additional_service_area_ids.length>100||additional_service_area_ids.some(x=>!uuid(x)))fail('zone_required');
+ if(additional_service_area_ids.length){const r=await db.schema('now').from('service_areas').select('id').in('id',additional_service_area_ids);if(r.error||r.data?.length!==additional_service_area_ids.length)fail('zone_required');}
+ return {display_name,role,service_area_id:role==='order_management_agent'?null:area,additional_service_area_ids};
 }
 async function target(db:DB,f:FormData){
  const uid=val(f,'user_id');if(!uuid(uid))fail('not_found');
