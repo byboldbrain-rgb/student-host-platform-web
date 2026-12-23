@@ -29,6 +29,7 @@ const items = [
 
 export default function FinanceNav() {
   const pathname = usePathname();
+  if (pathname === '/admin/now/finance/company-accounts' || pathname === '/admin/now/finance/company-accounts/') return null;
   return (
     <div className="sticky top-[72px] z-30 -mx-4 border-y border-slate-200/70 bg-white/95 px-4 py-3 backdrop-blur-xl md:-mx-6 md:px-6 lg:-mx-8 lg:px-8">
       <div className="flex items-center gap-4">
