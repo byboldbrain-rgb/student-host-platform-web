@@ -3,8 +3,12 @@ import {revalidatePath} from 'next/cache';
 import {redirect} from 'next/navigation';
 import {cairoDate,checkedDate} from '@/app/admin/delivery-partner/lib/data';
 import {requireFinanceAdmin} from '../lib/finance-data';
-import {Money} from '../delivery-partners/staff-report';
-import styles from '../delivery-partners/staff-dashboard.module.css';
+import c from '@/app/admin/now-operations/zone/trip-desk.module.css';
+import {Wallet,ReceiptText,History,RefreshCw,Plus,CalendarDays} from 'lucide-react';
+const panel='min-w-0 rounded-[14px] border border-[#dce6dd] bg-[#eaf1eb]';
+const field='min-w-0 w-full rounded-lg border border-[#cddfce] bg-white px-3 py-2 text-base focus:outline-green-700';
+const money=(value:number)=><b className="whitespace-nowrap tabular-nums"><bdi dir="ltr">{Number(value).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</bdi> ج</b>;
+function row(label:string,value:number){return <div className={c.orderLine}><span>{label}</span>{money(value)}</div>}
 
 export default async function Page({searchParams}:{searchParams:Promise<{partner?:string;date?:string;credit?:string}>}){
  const {access,admin}=await requireFinanceAdmin();
@@ -33,41 +37,54 @@ export default async function Page({searchParams}:{searchParams:Promise<{partner
    redirect(url+'saved#company-credit');
  }
 
- return <main dir="rtl" className={styles.root}>
- <div className="mx-auto max-w-5xl space-y-5">
- <h1 className="text-2xl font-bold">حسابات شركات التوصيل</h1>
- <form className="flex flex-wrap items-end gap-3">
- <label className={styles.label}>الشركة<select className={styles.input} name="partner" defaultValue={partner}>{partners.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
- <label className={styles.label}>يوم التشغيل<input type="date" name="date" required max={today} defaultValue={date} className={styles.input}/></label>
- <button className={styles.primary}>عرض الحساب</button></form>
- <div key={partner+date} className="grid items-start gap-5 md:grid-cols-2">
- <section className={styles.panel}><h2>{company.name} · {date}</h2>
- <div className={styles.previewTotal}><span>مبيعات {account.orders} طلب مسلّم</span><Money value={account.sales}/></div>
- <p className={styles.hint}>إجمالي الطلبات المسلّمة المرتبطة برحلات اليوم شامل التوصيل. المبيعات لا تُضاف لمستحقات الشركة.</p>
- {account.manual>0&&<p>فواتير يدوية ضمن التكلفة فقط ({account.manual})</p>}
- <div className={styles.costRow}><span>الفواتير</span><Money value={account.cost}/></div>
- <div className={styles.costRow}><span>الميكروباصات</span><Money value={account.bus}/></div>
- <div className={styles.costRow}><span>أجور التوصيل</span><Money value={account.fees}/></div>
- <div className={styles.costRow}><span>يُخصم ما استلمه المناديب</span><Money value={account.rider}/></div>
- <div className={styles.costRow}><strong>صافي تكلفة اليوم</strong><Money value={net}/></div>
- <div className={styles.costRow}><span>مقدمات اليوم</span><Money value={account.day_credit}/></div>
- <div className={styles.costRow}><span>سداد اليوم</span><Money value={account.day_paid}/></div>
- </section>
- <section id="company-credit" className={styles.panel}>
- <h2>حساب {company.name} التراكمي</h2>
- <p className={styles.hint}>كل الأيام المسجلة بما فيها الأيام المفتوحة، بغض النظر عن التاريخ المختار</p>
- <div className={styles.costRow}><span>المستحق بعد خصم عهد المناديب</span><Money value={account.due}/></div>
- <div className={styles.costRow}><span>السداد اليومي</span><Money value={account.paid}/></div>
- <div className={styles.costRow}><span>إجمالي المقدمات</span><Money value={account.advances}/></div>
- <div className={styles.previewTotal}><span>{account.balance>0?'علينا للشركة':account.balance<0?'لنا عند الشركة':'الحساب متوازن'}</span><Money value={Math.abs(account.balance)}/></div>
- {params.credit&&<p role="status">{params.credit==='saved'?'تم تسجيل المقدم':params.credit==='duplicate'?'المقدم أو المرجع مسجل بالفعل لهذا اليوم':'تعذر التسجيل، راجع المبلغ والمرجع والتاريخ'}</p>}
- {date<=today&&<details><summary className={styles.secondary}>تسجيل مقدم للشركة</summary>
- <form action={saveAdvance} className={styles.form}>
- <p>دفعة إلى {company.name} بتاريخ {date} تخصم من الحساب التراكمي. لا تسجلها مرة أخرى كسداد يومي أو عهدة مندوب.</p>
- <label className={styles.label}>المبلغ بالجنيه<input name="amount" required type="number" min=".01" max="9999999999.99" step=".01" className={styles.input}/></label>
- <label className={styles.label}>مرجع التحويل أو الإيصال<input required name="reference" maxLength={160} className={styles.input}/></label>
- <button type="submit" className={styles.primary}>تأكيد المقدم</button></form></details>}
- {account.history&&<details><summary>سجل المقدمات ({account.history.length})</summary>
- {account.history.map((h:{id:string;date:string;reference:string;amount:number})=><div key={h.id} className={styles.costRow}><span style={{overflowWrap:'anywhere'}}>{h.date}<br/>{h.reference}</span><Money value={h.amount}/></div>)}</details>}
- </section></div></div></main>
+ const url='/admin/now/finance/company-accounts?partner='+partner+'&date='+date;
+ const history:{id:string;date:string;reference:string;amount:number}[]=account.history??[];
+ const success=params.credit==='saved';
+ return <main dir="rtl" className="rounded-2xl bg-[#f4f7f4] p-2 text-[#183427] sm:p-4">
+ <header className="flex flex-wrap items-center justify-between gap-3 pb-4">
+ <div><strong dir="ltr" className="text-2xl tracking-tight">Navienty <span className="text-[#237c45]">Now</span></strong>
+ <h1 className="text-sm font-bold">حسابات شركات التوصيل · {company.name}</h1></div>
+ <form key={url} className="flex min-w-0 flex-wrap items-center gap-2">
+ <input type="hidden" name="partner" value={partner}/>
+ <label className="flex items-center gap-2 text-sm"><CalendarDays size={17}/><input aria-label="يوم التشغيل" className={field} type="date" name="date" required max={today} defaultValue={date}/></label>
+ <button className={c.secondary}>عرض</button>
+ {date!==today&&<a className={c.secondary} href={url.replace(date,today)}>اليوم</a>}
+ <a aria-label="تحديث الحساب" href={url} className={c.icon}><RefreshCw size={17}/></a>
+ </form></header>
+ <nav aria-label="شركات التوصيل" className="mb-3 flex flex-wrap gap-2 rounded-xl border border-[#dce6dd] bg-white p-2">
+ {partners.map(p=><a key={p.id} aria-current={partner===p.id?'page':undefined} href={url.replace(partner,p.id)} className={'rounded-lg px-4 py-2 text-sm font-bold '+(partner===p.id?'bg-green-200 text-green-950':'bg-slate-100 text-slate-700 hover:bg-green-50')}>{p.name}</a>)}</nav>
+ <div key={url} className="grid items-start gap-3 xl:grid-cols-3">
+ <section className={panel}><div className={c.panelHead}><h2><Wallet size={18}/>رصيد الشركة</h2><span>كل الأيام</span></div>
+ <div className="grid gap-2 p-2.5">
+ <div className="rounded-xl bg-[#185d38] p-4 text-white"><div className="text-sm font-bold">{account.balance>0?'علينا للشركة':account.balance<0?'لنا عند الشركة':'الحساب متوازن'}</div>
+ <div className="mt-2 text-2xl">{money(Math.abs(account.balance))}</div></div>
+ <div className={c.card}><strong>تفاصيل الرصيد</strong>
+ {row('المستحق بعد خصم عهد المناديب',account.due)}
+ {row('إجمالي السداد',account.paid)}
+ {row('إجمالي المقدمات',account.advances)}
+ <small>يشمل الأيام المفتوحة ولا يتغير باختيار تاريخ آخر</small></div>
+ <a href="#company-credit" className={c.primary}><Plus size={18}/>تسجيل مقدم</a></div></section>
+ <section className={panel}><div className={c.panelHead}><h2><ReceiptText size={18}/>حركة اليوم</h2><span>{date}</span></div>
+ <div className="grid gap-2 p-2.5">
+ <div className={c.card}><div className={c.cardTitle}><strong>المبيعات</strong><span className="rounded-lg bg-green-100 px-2 py-1 text-xs font-bold">{account.orders} طلب مسلّم</span></div>
+ <div className="text-2xl text-[#237c45]">{money(account.sales)}</div>
+ <small>طلبات رحلات اليوم المسلّمة شاملة التوصيل. لا تُضاف للمستحقات</small></div>
+ <div className={c.card}><strong>تكاليف التشغيل</strong>
+ {row('الفواتير',account.cost)}
+ {account.manual>0&&<small>منها {account.manual} فاتورة يدوية محسوبة في التكلفة فقط</small>}
+ {row('الميكروباصات',account.bus)}{row('أجور التوصيل',account.fees)}{row('يُخصم ما استلمه المناديب',account.rider)}
+ <div className="flex flex-wrap justify-between rounded-lg bg-green-50 p-3 text-sm font-bold text-green-900">صافي التكلفة {money(net)}</div></div>
+ <div className={c.card}>{row('مقدمات اليوم',account.day_credit)}{row('سداد اليوم',account.day_paid)}</div></div></section>
+ <section id="company-credit" className={panel+' scroll-mt-40'}><div className={c.panelHead}><h2><Plus size={18}/>مقدم للشركة</h2><span>{date}</span></div>
+ <div className="grid gap-2 p-2.5">
+ {params.credit&&<p role="status" className={'rounded-lg p-3 text-sm '+(success?'bg-green-100 text-green-950':'bg-amber-100 text-amber-950')}>{success?'تم تسجيل المقدم وتحديث الرصيد':params.credit==='duplicate'?'المقدم أو المرجع مسجل بالفعل لهذا اليوم':'تعذر التسجيل، راجع المبلغ والمرجع والتاريخ'}</p>}
+ {date<=today&&<form action={saveAdvance} className={c.card}>
+ <label className="grid gap-1 text-sm font-bold">المبلغ بالجنيه<input className={field} type="number" inputMode="decimal" name="amount" required min=".01" max="9999999999.99" step=".01" placeholder="0.00"/></label>
+ <label className="grid gap-1 text-sm font-bold">مرجع التحويل أو الإيصال<input className={field} name="reference" required maxLength={160} placeholder="رقم العملية"/></label>
+ <small>يُخصم من الرصيد التراكمي. لا تسجّله كسداد أو عهدة مندوب مرة تانية</small>
+ <button className={c.primary}>تأكيد المقدم لشركة {company.name}</button></form>}
+ <div className={c.card}><h2 className="flex items-center gap-2 font-bold"><History size={17}/>سجل المقدمات ({history.length})</h2>
+ {!history.length&&<small>لم تُسجّل مقدمات لهذه الشركة بعد</small>}
+ <div className="max-h-80 overflow-y-auto">{history.map(h=><div key={h.id} className={c.orderLine}><div><bdi>{h.date}</bdi><small className="break-all">{h.reference}</small></div>{money(h.amount)}</div>)}</div></div>
+ </div></section></div></main>
 }
