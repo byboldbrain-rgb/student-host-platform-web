@@ -509,6 +509,13 @@ export async function middleware(request: NextRequest) {
   }
 
   // Dedicated Now operations workspace. Every page/action checks its own membership.
+  if (pathname === '/admin/now/finance/company-accounts') {
+    const target=request.nextUrl.clone()
+    target.pathname='/admin/company-accounts'
+    return NextResponse.redirect(target)
+  }
+  // This exact route checks its own scoped session for all reads and writes.
+  if (pathname === '/admin/company-accounts') return response
   if (pathname === '/admin/now-operations/login') return response
   if (['/admin/now-operations','/admin/now-operations/agent','/admin/now-operations/zone','/admin/now-operations/rider','/admin/now-operations/team'].includes(pathname)) {
     if (user) return response
