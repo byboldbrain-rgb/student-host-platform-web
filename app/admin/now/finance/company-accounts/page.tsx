@@ -30,9 +30,9 @@ export default async function Page({searchParams}:{searchParams:Promise<{partner
    'use server';
    const {access:actor,admin:db}=await requireFinanceAdmin();
    if(!actor.is_active)redirect('/admin/unauthorized');
-   const amount=String(form.get('amount')??''),reference=String(form.get('reference')??'').trim();
+   const amount=String(form.get('amount')??''),reference='auto:'+creditId;
    const url='/admin/now/finance/company-accounts?partner='+partner+'&date='+date+'&view=advance&credit=';
-   if(!/^\d{1,10}(\.\d{1,2})?$/.test(amount)||Number(amount)<=0||!reference||reference.length>160||date>cairoDate())redirect(url+'invalid#company-credit');
+   if(!/^\d{1,10}(\.\d{1,2})?$/.test(amount)||Number(amount)<=0||date>cairoDate())redirect(url+'invalid#company-credit');
    const result=await db.from('dp_company_advances').insert({id:creditId,partner_id:partner,business_date:date,amount,reference,created_by:actor.user_id});
    if(result.error)redirect(url+(result.error.code==='23505'?'duplicate':'failed')+'#company-credit');
    revalidatePath('/admin/now/finance/company-accounts');
@@ -60,17 +60,14 @@ export default async function Page({searchParams}:{searchParams:Promise<{partner
  </form>);
  return <main dir="rtl" className={c.root} data-zone="true">
  <header className={c.header}>
- <div><strong>Navienty <span>Now</span></strong><small>حسابات شركات التوصيل · {company.name}</small></div>
- <div className={c.headerActions}>{controls}<a className={c.secondary} href="/admin/now/finance">المالية</a><AdminLogoutButton/></div>
+ <div><strong>Navienty <span>Now</span></strong></div>
+ <div className={c.headerActions}>{controls}<AdminLogoutButton/></div>
  </header>
  <header className={c.mobileHeader}>
  {/* eslint-disable-next-line @next/next/no-img-element */}
  <img src="/api/operations/zone-logo?v=20261211" alt="Navienty Now" width={160} height={64}/>
  </header>
- <div className="hidden max-[821px]:grid gap-2 pb-3">
- <div className="flex items-center justify-between gap-2"><h1 className="text-sm font-bold">حسابات الشركات · {company.name}</h1><a href="/admin/now/finance" className={c.secondary}>المالية</a></div>
- {(view==='day'||view==='advance')&&controls}
- </div>
+ {(view==='day'||view==='advance')&&<div className="hidden max-[821px]:grid pb-3">{controls}</div>}
  <nav aria-label="شركات التوصيل" className="mb-3 flex flex-wrap gap-2 max-[821px]:flex-nowrap max-[821px]:overflow-x-auto rounded-xl border border-[#dce6dd] bg-white p-2">
  {partners.map(p=><a key={p.id} aria-current={partner===p.id?'page':undefined} href={url.replace(partner,p.id)} className={'shrink-0 rounded-lg px-4 py-2 text-sm font-bold '+(partner===p.id?'bg-green-200 text-green-950':'bg-slate-100 text-slate-700 hover:bg-green-50')}>{p.name}</a>)}</nav>
  <div key={base} className="grid items-start gap-3 xl:grid-cols-3">
@@ -83,7 +80,7 @@ export default async function Page({searchParams}:{searchParams:Promise<{partner
  {row('إجمالي السداد',account.paid)}
  {row('إجمالي المقدمات',account.advances)}
  <small>يشمل الأيام المفتوحة ولا يتغير باختيار تاريخ آخر</small></div>
- <Link href={base+'&view=advance#company-credit'} className={c.primary}><Plus size={18}/>تسجيل مقدم</Link></div></section>
+ </div></section>
  <section className={panel+mobileHide(view==='day')}><div className={c.panelHead}><h2><ReceiptText size={18}/>حركة اليوم</h2><span>{date}</span></div>
  <div className="grid gap-2 p-2.5">
  <div className={c.card}><div className={c.cardTitle}><strong>المبيعات</strong><span className="rounded-lg bg-green-100 px-2 py-1 text-xs font-bold">{account.orders} طلب مسلّم</span></div>
@@ -98,16 +95,15 @@ export default async function Page({searchParams}:{searchParams:Promise<{partner
  <section id="company-credit" className={panel+' scroll-mt-40'+mobileHide(view==='advance'||view==='history')}><div className={c.panelHead}><h2><Wallet size={18}/>المقدمات</h2><span className={mobileHide(view==='advance')}>{date}</span>{view==='history'&&<span className="min-[821px]:hidden">كل الأيام</span>}</div>
  <div className="grid gap-2 p-2.5">
  <div className={mobileHide(view==='advance')}>
- {params.credit&&<p role="status" className={'mb-2 rounded-lg p-3 text-sm '+(success?'bg-green-100 text-green-950':'bg-amber-100 text-amber-950')}>{success?'تم تسجيل المقدم وتحديث الرصيد':params.credit==='duplicate'?'المقدم أو المرجع مسجل بالفعل لهذا اليوم':'تعذر التسجيل، راجع المبلغ والمرجع والتاريخ'}</p>}
+ {params.credit&&<p role="status" className={'mb-2 rounded-lg p-3 text-sm '+(success?'bg-green-100 text-green-950':'bg-amber-100 text-amber-950')}>{success?'تم تسجيل المقدم وتحديث الرصيد':params.credit==='duplicate'?'تم تسجيل هذا المقدم بالفعل':'تعذر التسجيل، راجع المبلغ والتاريخ'}</p>}
  {date<=today&&<form action={saveAdvance} className={c.card}>
  <label className="grid gap-1 text-sm font-bold">المبلغ بالجنيه<input className={field} type="number" inputMode="decimal" name="amount" required min=".01" max="9999999999.99" step=".01" placeholder="0.00"/></label>
- <label className="grid gap-1 text-sm font-bold">مرجع التحويل أو الإيصال<input className={field} name="reference" required maxLength={160} placeholder="رقم العملية"/></label>
  <small>يُخصم من الرصيد التراكمي. لا تسجّله كسداد أو عهدة مندوب مرة تانية</small>
  <button className={c.primary}>تأكيد المقدم لشركة {company.name}</button></form>}
  </div>
  <div className={mobileHide(view==='history')}><div className={c.card}><h2 className="flex items-center gap-2 font-bold"><History size={17}/>سجل المقدمات ({history.length})</h2>
  {!history.length&&<small>لم تُسجّل مقدمات لهذه الشركة بعد</small>}
- <div className="min-[821px]:max-h-80 min-[821px]:overflow-y-auto">{history.map(h=><div key={h.id} className={c.orderLine}><div><bdi>{h.date}</bdi><small className="break-all">{h.reference}</small></div>{money(h.amount)}</div>)}</div></div>
+ <div className="min-[821px]:max-h-80 min-[821px]:overflow-y-auto">{history.map(h=><div key={h.id} className={c.orderLine}><div><bdi>{h.date}</bdi>{h.reference!=='auto:'+h.id&&<small className="break-all">{h.reference}</small>}</div>{money(h.amount)}</div>)}</div></div>
  </div></div></section></div>
  <nav aria-label="أقسام حساب الشركة" className="fixed inset-x-0 bottom-0 z-50 hidden max-[821px]:grid grid-cols-4 gap-1 border-t border-[#dce6dd] bg-white px-2 pt-2 shadow-[0_-4px_18px_rgba(24,52,39,0.06)]" style={{paddingBottom:'calc(8px + env(safe-area-inset-bottom, 0px))'}}>
  {tabs.map(({id,label,icon:Icon})=><Link key={id} href={base+'&view='+id} replace scroll={true} aria-current={view===id?'page':undefined} className={'flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-bold '+(view===id?'bg-green-100 text-green-900':'text-[#536c5b] hover:bg-green-50')}>
