@@ -17,6 +17,7 @@ import {
 const items = [
   { href: '/admin/now/finance', label: 'Overview', ar: 'نظرة عامة', icon: LayoutDashboard },
   { href: '/admin/now/finance/orders', label: 'Orders', ar: 'ربحية الطلبات', icon: ClipboardList },
+  { href: '/admin/now/finance/company-accounts', label: 'Company accounts', ar: 'حسابات الشركات', icon: Banknote },
   { href: '/admin/now/finance/riders', label: 'Riders', ar: 'عهد المندوبين', icon: Bike },
   { href: '/admin/now/finance/trips', label: 'Trips', ar: 'الرحلات', icon: Route },
   { href: '/admin/now/finance/team', label: 'Team', ar: 'الموظفين والحضور', icon: UsersRound },
