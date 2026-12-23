@@ -68,6 +68,7 @@ function BrandLogo() {
 
 export default function NowAdminShell({ access, children }: { access: AdminAccessContext; children: ReactNode }) {
   const pathname = usePathname();
+  if (pathname === '/admin/now/finance/company-accounts' || pathname === '/admin/now/finance/company-accounts/') return <>{children}</>;
   const permissions = access.permissions;
   const reviewVisible = permissions.manage_orders || permissions.manage_settings;
 
