@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { usePathname } from 'next/navigation'
 
 const operationsPaths = new Set([
+  '/admin/company-accounts',
   '/admin/now/finance/company-accounts',
   '/admin/now-operations/agent',
   '/admin/now-operations/zone',
