@@ -1,3 +1,4 @@
+import AdminLogoutButton from '@/app/admin/components/AdminLogoutButton';
 import {randomUUID} from 'node:crypto';
 import {revalidatePath} from 'next/cache';
 import {redirect} from 'next/navigation';
@@ -40,17 +41,26 @@ export default async function Page({searchParams}:{searchParams:Promise<{partner
  const url='/admin/now/finance/company-accounts?partner='+partner+'&date='+date;
  const history:{id:string;date:string;reference:string;amount:number}[]=account.history??[];
  const success=params.credit==='saved';
- return <main dir="rtl" className="rounded-2xl bg-[#f4f7f4] p-2 text-[#183427] sm:p-4">
- <header className="flex flex-wrap items-center justify-between gap-3 pb-4">
- <div><strong dir="ltr" className="text-2xl tracking-tight">Navienty <span className="text-[#237c45]">Now</span></strong>
- <h1 className="text-sm font-bold">حسابات شركات التوصيل · {company.name}</h1></div>
- <form key={url} className="flex min-w-0 flex-wrap items-center gap-2">
+ const controls=(<form key={url} className="flex min-w-0 flex-wrap items-center gap-2">
  <input type="hidden" name="partner" value={partner}/>
  <label className="flex items-center gap-2 text-sm"><CalendarDays size={17}/><input aria-label="يوم التشغيل" className={field} type="date" name="date" required max={today} defaultValue={date}/></label>
  <button className={c.secondary}>عرض</button>
  {date!==today&&<a className={c.secondary} href={url.replace(date,today)}>اليوم</a>}
  <a aria-label="تحديث الحساب" href={url} className={c.icon}><RefreshCw size={17}/></a>
- </form></header>
+ </form>);
+ return <main dir="rtl" className={c.root} data-zone="true">
+ <header className={c.header}>
+ <div><strong>Navienty <span>Now</span></strong><small>حسابات شركات التوصيل · {company.name}</small></div>
+ <div className={c.headerActions}>{controls}<a className={c.secondary} href="/admin/now/finance">المالية</a><AdminLogoutButton/></div>
+ </header>
+ <header className={c.mobileHeader}>
+ {/* eslint-disable-next-line @next/next/no-img-element */}
+ <img src="/api/operations/zone-logo?v=20261211" alt="Navienty Now" width={160} height={64}/>
+ </header>
+ <div className="hidden max-[821px]:grid gap-2 pb-3">
+ <div className="flex items-center justify-between gap-2"><h1 className="text-sm font-bold">حسابات الشركات · {company.name}</h1><a href="/admin/now/finance" className={c.secondary}>المالية</a></div>
+ {controls}
+ </div>
  <nav aria-label="شركات التوصيل" className="mb-3 flex flex-wrap gap-2 rounded-xl border border-[#dce6dd] bg-white p-2">
  {partners.map(p=><a key={p.id} aria-current={partner===p.id?'page':undefined} href={url.replace(partner,p.id)} className={'rounded-lg px-4 py-2 text-sm font-bold '+(partner===p.id?'bg-green-200 text-green-950':'bg-slate-100 text-slate-700 hover:bg-green-50')}>{p.name}</a>)}</nav>
  <div key={url} className="grid items-start gap-3 xl:grid-cols-3">
