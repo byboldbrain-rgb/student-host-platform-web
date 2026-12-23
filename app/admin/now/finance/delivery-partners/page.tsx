@@ -1,3 +1,6 @@
+import {createAdminClient} from '@/src/lib/supabase/admin';
+import {revalidatePath} from 'next/cache';
+import {redirect} from 'next/navigation';
 import Link from 'next/link';
 import {randomUUID} from 'node:crypto';
 import {Wallet, Receipt, Bus, Bike, Users, Settings2, Plus, ShieldCheck, CalendarDays, Building2, CircleCheck, Clock3} from 'lucide-react';
@@ -11,7 +14,7 @@ import styles from './staff-dashboard.module.css';
 const cents=(v:number)=>Math.round(Number(v)*100);
 const brandLogo='https://thordzscvetvuqofbbei.supabase.co/storage/v1/object/public/Restaurants/799251574_122115097341334030_4349953856305248492_n%20(2).jpg';
 
-export default async function Page({searchParams}:{searchParams:Promise<{partner?:string;date?:string}>}){
+export default async function Page({searchParams}:{searchParams:Promise<{partner?:string;date?:string;credit?:string}>}){
  const params=await searchParams,partners=await partnersForEmployee(),access=await employee();
  const isAdmin=access.platform_role==='super_admin';
  const setup=<Link href="/admin/now/delivery-partners/setup" className={styles.secondary}><Settings2 size={16}/> إعداد الشركات والصلاحيات</Link>;
@@ -24,6 +27,22 @@ export default async function Page({searchParams}:{searchParams:Promise<{partner
  const total=(cents(data.restaurant)+cents(data.bus_fee)+cents(data.delivery_fee))/100;
  const advance=Number(data.rider_advance??0),net=(cents(total)-cents(advance))/100;
  const balance=(cents(net)-cents(data.paid))/100;
+ const {data:account,error}=await createAdminClient().rpc('dp_company_account',{p_partner:company.id});
+ if(error||!account)throw Error('تعذر تحميل حساب الشركة');
+ const limit=Math.max(0,Math.min(balance,Number(account.balance)));
+ const creditId=randomUUID();
+ async function saveAdvance(form:FormData){
+   'use server';
+   const actor=await employee();
+   if(actor.platform_role!=='super_admin'||!(await partnersForEmployee()).some(p=>p.id===partner))throw Error('غير مصرح');
+   const amount=String(form.get('amount')??''),reference=String(form.get('reference')??'').trim();
+   const url='/admin/now/delivery-partners?partner='+partner+'&date='+date+'&credit=';
+   if(!/^\d{1,10}(\.\d{1,2})?$/.test(amount)||Number(amount)<=0||!reference||reference.length>160||date>cairoDate())redirect(url+'invalid#company-credit');
+   const result=await createAdminClient().from('dp_company_advances').insert({id:creditId,partner_id:partner,business_date:date,amount,reference,created_by:actor.user_id});
+   if(result.error)redirect(url+(result.error.code==='23505'?'duplicate':'failed')+'#company-credit');
+   revalidatePath('/admin/now/delivery-partners');
+   redirect(url+'saved#company-credit');
+ }
  const costs=[{name:'فواتير المطاعم',value:Number(data.restaurant),icon:Receipt,color:'#299850'},{name:'الميكروباصات',value:Number(data.bus_fee),icon:Bus,color:'#8dcc6f'},{name:'أجور التوصيل',value:Number(data.delivery_fee),icon:Bike,color:'#17613c'}];
  return <div dir="rtl" className={styles.root}>
  <div className={styles.screen+' '+styles.root}>
@@ -43,8 +62,24 @@ export default async function Page({searchParams}:{searchParams:Promise<{partner
  <div className={styles.metrics}>{[{label:'المناديب المسجلون اليوم',value:data.riders.length,icon:Users},{label:'إجمالي الرحلات',value:data.trips.length,icon:Bike}].map(m=><div className={styles.metric} key={m.label}><div className={styles.head}><span className={styles.hint}>{m.label}</span><span className={styles.iconBox}><m.icon size={18}/></span></div><strong>{m.value}</strong></div>)}</div>
  <div className={styles.workGrid}>
  {!data.closed_at?<TripForm key={request} partner={partner} date={date} request={request} orders={orders} riders={riders}/>:<section className={styles.panel}><div className={styles.empty}><CircleCheck size={28}/><strong>تم إغلاق حسابات هذا اليوم</strong><span>لا يمكن تسجيل رحلات إضافية في يوم مغلق.</span></div></section>}
- <aside className={styles.aside}><section id="staff-settlement" className={styles.panel}><div className={styles.head}><div className={styles.identity}><span className={styles.iconBox}><Wallet size={18}/></span><div><h2>التسوية اليومية</h2><p>{data.closed_at?'تم اعتماد التقرير':'بانتظار الاعتماد'}</p></div></div></div><div className={styles.costRow}><span>إجمالي المصروفات</span><Money value={total}/></div><div className={styles.costRow}><span>استلمه المناديب</span><Money value={advance}/></div><div className={styles.costRow}><span>صافي المستحقات</span><Money value={net}/></div><div className={styles.costRow}><span>المدفوع</span><Money value={Number(data.paid)}/></div><div className={styles.previewTotal}><span>الرصيد المتبقي</span><Money value={balance}/></div>
- {isAdmin&&(!data.closed_at&&data.trips.length>0?<form action={closePartnerDay} className={styles.form}><input type="hidden" name="partner" value={partner}/><input type="hidden" name="date" value={date}/><label className={styles.check}><input type="checkbox" required name="reviewed" value="yes"/>راجعت جميع الرحلات والفواتير وطابقت الحسابات مع الشركة.</label><button className={styles.danger} type="submit"><ShieldCheck size={16}/> إغلاق اليوم نهائياً</button></form>:data.closed_at&&balance>0?<form action={recordPartnerPayment} className={styles.form}><input type="hidden" name="partner" value={partner}/><input type="hidden" name="date" value={date}/><label className={styles.label}>المبلغ المدفوع (ج)<input required type="number" step=".01" min=".01" max={balance} name="payment" className={styles.input}/></label><label className={styles.label}>مرجع التحويل أو إيصال السداد<input required name="reference" maxLength={160} className={styles.input}/></label><button className={styles.primary} type="submit">تسجيل السداد</button></form>:<p className={styles.hint}>{data.closed_at?'لا يوجد رصيد مستحق لهذا اليوم.':'لا توجد رحلات للتقفيل.'}</p>)}
+ <aside className={styles.aside}><section id="company-credit" className={styles.panel}>
+ <h2>حساب {company.name} التراكمي</h2>
+ <p className={styles.hint}>كل الأيام المسجلة بما فيها الأيام المفتوحة، بغض النظر عن التاريخ المختار</p>
+ <div className={styles.costRow}><span>المستحق بعد خصم عهد المناديب</span><Money value={account.due}/></div>
+ <div className={styles.costRow}><span>السداد اليومي</span><Money value={account.paid}/></div>
+ <div className={styles.costRow}><span>إجمالي المقدمات</span><Money value={account.advances}/></div>
+ <div className={styles.previewTotal}><span>{account.balance>0?'علينا للشركة':account.balance<0?'لنا عند الشركة':'الحساب متوازن'}</span><Money value={Math.abs(account.balance)}/></div>
+ {isAdmin&&params.credit&&<p role="status">{params.credit==='saved'?'تم تسجيل المقدم':params.credit==='duplicate'?'المقدم أو المرجع مسجل بالفعل لهذا اليوم':'تعذر التسجيل، راجع المبلغ والمرجع والتاريخ'}</p>}
+ {isAdmin&&date<=today&&<details><summary className={styles.secondary}>تسجيل مقدم للشركة</summary>
+ <form action={saveAdvance} className={styles.form}>
+ <p>دفعة إلى {company.name} بتاريخ {date} تخصم من الحساب التراكمي. لا تسجلها مرة أخرى كسداد يومي أو عهدة مندوب.</p>
+ <label className={styles.label}>المبلغ بالجنيه<input name="amount" required type="number" min=".01" max="9999999999.99" step=".01" className={styles.input}/></label>
+ <label className={styles.label}>مرجع التحويل أو الإيصال<input required name="reference" maxLength={160} className={styles.input}/></label>
+ <button type="submit" className={styles.primary}>تأكيد المقدم</button></form></details>}
+ {account.history&&<details><summary>سجل المقدمات ({account.history.length})</summary>
+ {account.history.map((h:{id:string;date:string;reference:string;amount:number})=><div key={h.id} className={styles.costRow}><span style={{overflowWrap:'anywhere'}}>{h.date}<br/>{h.reference}</span><Money value={h.amount}/></div>)}</details>}
+ </section><section id="staff-settlement" className={styles.panel}><div className={styles.head}><div className={styles.identity}><span className={styles.iconBox}><Wallet size={18}/></span><div><h2>التسوية اليومية</h2><p>{data.closed_at?'تم اعتماد التقرير':'بانتظار الاعتماد'}</p></div></div></div><div className={styles.costRow}><span>إجمالي المصروفات</span><Money value={total}/></div><div className={styles.costRow}><span>استلمه المناديب</span><Money value={advance}/></div><div className={styles.costRow}><span>صافي المستحقات</span><Money value={net}/></div><div className={styles.costRow}><span>المدفوع</span><Money value={Number(data.paid)}/></div><div className={styles.previewTotal}><span>متبقي اليوم قبل مقدمات الشركة</span><Money value={balance}/></div>
+ {isAdmin&&(!data.closed_at&&data.trips.length>0?<form action={closePartnerDay} className={styles.form}><input type="hidden" name="partner" value={partner}/><input type="hidden" name="date" value={date}/><label className={styles.check}><input type="checkbox" required name="reviewed" value="yes"/>راجعت جميع الرحلات والفواتير وطابقت الحسابات مع الشركة.</label><button className={styles.danger} type="submit"><ShieldCheck size={16}/> إغلاق اليوم نهائياً</button></form>:data.closed_at&&limit>0?<form action={recordPartnerPayment} className={styles.form}><input type="hidden" name="partner" value={partner}/><input type="hidden" name="date" value={date}/><label className={styles.label}>السداد بحد أقصى {limit} ج<input required type="number" step=".01" min=".01" max={limit} name="payment" className={styles.input}/></label><label className={styles.label}>مرجع التحويل أو إيصال السداد<input required name="reference" maxLength={160} className={styles.input}/></label><button className={styles.primary} type="submit">تسجيل السداد</button></form>:<p className={styles.hint}>{data.closed_at?'لا يوجد سداد إضافي مطلوب لهذا اليوم بعد مراجعة حساب الشركة.':'لا توجد رحلات للتقفيل.'}</p>)}
  {!isAdmin&&<p className={styles.hint}>اعتماد التقرير وتسجيل السداد من صلاحيات الإدارة فقط.</p>}</section>
  <section className={styles.panel}><div className={styles.head}><div><h2>التقرير اليومي</h2><p>تحديث الحسابات أو طباعة التقرير الكامل.</p></div></div><StaffReportTools/></section></aside></div>
  {!data.closed_at&&<EditTrips key={partner+':'+date} trips={edits} partner={partner} date={date} orders={orders}/>}
