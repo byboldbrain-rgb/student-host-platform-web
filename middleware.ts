@@ -48,6 +48,8 @@ function getPreferredLanguage(request: NextRequest): SupportedLanguage {
 
 function shouldSkipLanguageDetection(pathname: string) {
   return (
+    pathname === '/now' ||
+    pathname === '/now/privacy' ||
     pathname.startsWith('/api') ||
     pathname.startsWith('/admin') ||
     pathname.startsWith('/_next') ||
