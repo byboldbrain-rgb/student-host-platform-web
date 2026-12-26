@@ -1004,6 +1004,8 @@ export default async function HomePage({
   }
 
   const footerQuickLinks = [
+    { label: 'Navienty Now', href: '/now' },
+    { label: isArabic ? 'سياسة خصوصية Navienty Now' : 'Navienty Now Privacy Policy', href: '/now/privacy' },
     { label: t.aboutUs, href: buildSimpleNavLink('/about') },
     { label: t.board, href: buildSimpleNavLink('/board') },
     { label: t.contact, href: buildSimpleNavLink('/contact') },
