@@ -1,3 +1,4 @@
+import OrderPushHealth from './order-push-health';
 import {
   Activity,
   Bell,
@@ -304,6 +305,8 @@ export default async function NotificationsPage({
           icon={<Activity size={19} />}
         />
       </section>
+
+      <OrderPushHealth />
 
       <section className="grid gap-6 xl:grid-cols-[minmax(0,1.2fr)_minmax(360px,0.8fr)]">
         <form
